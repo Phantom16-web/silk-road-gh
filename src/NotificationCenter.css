@@ -103,3 +103,9 @@
   .nc-bell.ring svg,.nc-badge,.nc-drawer,.nc-backdrop,.nc-item,.nc-toast,.nc-meta i,.nc-empty-art .spark,.nc-skel span,.nc-skel b,.nc-skel i{animation:none}
   .nc-toast-bar{animation-duration:.01ms}.nc-tab-bar,.nc-bell,.nc-item{transition:none}
 }
+
+/* A labelled row (used inside lists such as the rider's Me tab) */
+.nc-row{--gold:#d7b982;width:100%;display:flex;align-items:center;gap:14px;min-height:0;padding:14px 16px;border-radius:18px;cursor:pointer;text-align:left;color:#f4f0e8;font-family:inherit;background:linear-gradient(160deg,#181513,#131110);border:1px solid #26221c;transition:border-color .2s,transform .15s}
+.nc-row:hover{border-color:#4a3c22}.nc-row:active{transform:scale(.99)}
+.nc-row .ic{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;color:var(--gold);background:#1d1a14;border:1px solid #34302a;flex-shrink:0}
+.nc-row .tx{flex:1;min-width:0}.nc-row .tx b{display:block;font-size:15px}.nc-row .tx small{display:block;margin-top:2px;font-size:12.5px;color:#7c776d}
