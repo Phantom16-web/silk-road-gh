@@ -779,6 +779,8 @@ function App() {
           onClose={() => (route.name === "listing" ? closeListing() : setSelectedProduct(null))}
           onCart={addToCart}
           toUSD={ghs => (ghs / (rate || 1)).toFixed(2)}
+          isFav={favs.includes(getItemId(selectedProduct))}
+          onToggleFav={() => toggleFav(getItemId(selectedProduct))}
         />
       )}
       {listingState.status !== "idle" && (
@@ -840,6 +842,7 @@ function App() {
           }}
           onClose={() => setShowAccount(false)}
           onUserUpdate={updatedUser => setUser(updatedUser)}
+          onSell={() => { setShowAccount(false); setShowSell(true) }}
           notifTick={notifTick}
         />
       )}
