@@ -264,7 +264,8 @@ export default function RiderApp({ rider: initialRider, onSignOut }) {
           <b>{rider.name}{isTestRider && <span className="rd-test" title="Test rider: sees Testing Mode jobs only">TEST</span>}</b>
           <small>{vehicleLabel} · {rider.university}</small>
         </div>
-        <RiderNotificationBell />
+        <span className={`rd-pill ${isOnline ? "on" : ""}`}><i />{isOnline ? "Online" : "Offline"}</span>
+        <button type="button" className="rd-iconbtn" onClick={onSignOut} aria-label="Sign out" title="Sign out"><AIcon name="logout" size={18} /></button>
       </header>
 
       <div className="rd-body">
@@ -379,6 +380,7 @@ export default function RiderApp({ rider: initialRider, onSignOut }) {
               <div className="rd-av" aria-hidden="true">{rider.name.charAt(0).toUpperCase()}</div>
               <h3>{rider.name}</h3><p>{vehicleLabel} · {rider.university}{isTestRider ? " · Test rider" : ""}</p>
             </section>
+            <RiderNotificationBell variant="row" />
             <button type="button" className="rd-btn ghost" onClick={onSignOut}><AIcon name="logout" size={18} />Sign out</button>
             {!showDeleteConfirm
               ? <button type="button" className="rd-btn quiet" onClick={() => setShowDeleteConfirm(true)}>Delete rider account</button>
