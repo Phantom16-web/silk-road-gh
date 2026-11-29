@@ -6,7 +6,6 @@ import { cedi, cediShort, apiJson, timeAgo, orderStage } from "./accountUtils"
 import { SellerOrderCard } from "./SellerFulfillment"
 import PayoutsPanel from "./PayoutsPanel"
 import { ActiveRentals, ActiveServices, NotificationsTab } from "./AccountLegacy"
-import { NotificationBell } from "./NotificationCenter"
 import { updateProfile, changePassword, deleteAccount, getMyOrders, getSellingOrders, getMyListings, updateListing, deleteListing } from "./api"
 import { getSellerNotifications } from "./OrderTracker"
 
@@ -24,7 +23,7 @@ function purchaseStatus(o) {
   return { label: o.status || "Processing", tone: "blue" }
 }
 
-export default function Account({ user, onSignOut, onClose, onUserUpdate, notifTick }) {
+export default function Account({ user, onSignOut, onClose, onUserUpdate, onSell, notifTick }) {
   const [tab, setTab] = useState("overview")
   const [moreOpen, setMoreOpen] = useState(false)
   const [seller, setSeller] = useState([])
@@ -119,7 +118,7 @@ export default function Account({ user, onSignOut, onClose, onUserUpdate, notifT
       <header className="ac-top">
         <button type="button" className="ac-iconbtn" onClick={onClose} aria-label="Back to marketplace"><AIcon name="back" size={19} /></button>
         <div className="ac-top-title"><h1>{current?.label}</h1><span>{user.name}</span></div>
-        <NotificationBell sellerId={user._id} />
+        {onSell && <button type="button" className="ac-sellbtn" onClick={onSell}><AIcon name="plus" size={17} stroke={2.6} /><span>Sell</span></button>}
       </header>
 
       <div className="ac-scroll" ref={scroller}>
