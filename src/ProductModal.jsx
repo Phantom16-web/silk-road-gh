@@ -1,22 +1,29 @@
-import { useEffect } from "react"
+import { useEffect, useRef, useState } from "react"
+import "./ProductModal.css"
+import { AIcon } from "./AccountIcons"
 
-function ProductModal({ item, onClose, onCart, toUSD }) {
+const DAY = 24 * 3600 * 1000
+const DELIVERY = {
+  Pickup: ["pin", "Campus pickup", "Meet the seller on campus"],
+  Rider: ["bike", "Rider delivery", "A verified rider brings it to you"],
+  Shipping: ["truck", "Shipping", "Sent to your address"],
+}
+
+function ProductModal({ item, onClose, onCart, toUSD, isFav = false, onToggleFav }) {
+  const [zoom, setZoom] = useState(null)
+  const [expanded, setExpanded] = useState(false)
+  const [added, setAdded] = useState(false)
+  const [note, setNote] = useState("")
+  const closeRef = useRef(null)
+
   useEffect(() => {
     if (!item) return undefined
-
     const previousOverflow = document.body.style.overflow
     document.body.style.overflow = "hidden"
-
-    const handleKeyDown = event => {
-      if (event.key === "Escape") onClose()
-    }
-
-    window.addEventListener("keydown", handleKeyDown)
-
-    return () => {
-      document.body.style.overflow = previousOverflow
-      window.removeEventListener("keydown", handleKeyDown)
-    }
+    const onKey = event => { if (event.key === "Escape") onClose() }
+    window.addEventListener("keydown", onKey)
+    closeRef.current?.focus()
+    return () => { document.body.style.overflow = previousOverflow; window.removeEventListener("keydown", onKey) }
   }, [item, onClose])
 
   if (!item) return null
@@ -26,355 +33,114 @@ function ProductModal({ item, onClose, onCart, toUSD }) {
   const university = isDbItem ? item.seller?.university : item.university
   const itemImage = item.image || `https://picsum.photos/seed/${item.id || item._id || "silkroad"}/900/700`
   const delivery = Array.isArray(item.delivery) ? item.delivery : []
-  const price = Number(item.price) || 0
+  const isRent = item.type === "rent"
+  const price = Number(isRent ? item.dailyRate : item.price) || Number(item.price) || Number(item.dailyRate) || 0
   const rating = Number(item.rating) || 0
   const description = item.desc || item.description || "No description has been provided for this listing."
+  const long = description.length > 220
+  const isNew = item.createdAt && Date.now() - new Date(item.createdAt).getTime() < 7 * DAY
+  const hasCondition = item.condition && item.condition !== "N/A"
+
+  const toggleZoom = event => {
+    if (zoom) { setZoom(null); return }
+    const r = event.currentTarget.getBoundingClientRect()
+    setZoom({ x: ((event.clientX - r.left) / r.width) * 100, y: ((event.clientY - r.top) / r.height) * 100 })
+  }
+  const share = async () => {
+    const url = isDbItem ? `${window.location.origin}/listing/${item._id}` : window.location.href
+    try {
+      if (navigator.share) { await navigator.share({ title: item.title, text: `${item.title} on Silk Road GH`, url }); return }
+      await navigator.clipboard.writeText(url); setNote("Link copied")
+    } catch { setNote("Couldn’t share. Copy the address from your browser.") }
+    setTimeout(() => setNote(""), 2200)
+  }
+  const add = () => {
+    if (added) return
+    onCart(item); setAdded(true)
+    setTimeout(onClose, 750)
+  }
 
   return (
-    <>
-      <style>{`
-        .sr-product-modal-overlay {
-          position: fixed;
-          inset: 0;
-          z-index: 200;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          padding: 24px;
-          background: rgba(0, 0, 0, .78);
-          backdrop-filter: blur(5px);
-        }
-        .sr-product-modal {
-          display: grid;
-          grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
-          width: min(100%, 920px);
-          max-height: min(90vh, 820px);
-          overflow: hidden;
-          background: #111;
-          color: #f0ede8;
-          border: 1px solid #292929;
-          border-radius: 20px;
-          box-shadow: 0 24px 90px rgba(0, 0, 0, .5);
-        }
-        .sr-product-modal-media {
-          position: relative;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          min-width: 0;
-          min-height: 420px;
-          padding: 24px;
-          background: radial-gradient(ellipse at center, #24211d 0%, #171615 55%, #111 100%);
-        }
-        .sr-product-modal-image {
-          display: block;
-          width: 100%;
-          height: 100%;
-          max-height: 650px;
-          object-fit: contain;
-        }
-        .sr-product-modal-close {
-          position: absolute;
-          top: 14px;
-          right: 14px;
-          display: grid;
-          place-items: center;
-          width: 40px;
-          height: 40px;
-          padding: 0;
-          border: 1px solid #ffffff24;
-          border-radius: 50%;
-          background: #090909c9;
-          color: #fff;
-          font-size: 20px;
-          cursor: pointer;
-          transition: background .18s ease, transform .18s ease;
-        }
-        .sr-product-modal-close:hover {
-          background: #333;
-          transform: scale(1.04);
-        }
-        .sr-product-modal-content {
-          min-width: 0;
-          overflow-y: auto;
-          padding: 30px;
-        }
-        .sr-product-modal-category {
-          margin-bottom: 8px;
-          color: #c8a97e;
-          font-size: 11px;
-          font-weight: 700;
-          letter-spacing: .12em;
-          text-transform: uppercase;
-        }
-        .sr-product-modal-title {
-          margin: 0 0 10px;
-          color: #f0ede8;
-          font-size: clamp(22px, 2.4vw, 30px);
-          line-height: 1.2;
-          overflow-wrap: anywhere;
-        }
-        .sr-product-modal-muted {
-          color: #85817b;
-          font-size: 13px;
-          line-height: 1.6;
-        }
-        .sr-product-modal-meta {
-          display: flex;
-          align-items: center;
-          flex-wrap: wrap;
-          gap: 10px 16px;
-          margin-top: 18px;
-        }
-        .sr-product-modal-pill {
-          display: inline-flex;
-          align-items: center;
-          gap: 6px;
-          padding: 7px 10px;
-          border: 1px solid #2b2926;
-          border-radius: 999px;
-          background: #1a1917;
-          color: #c8c2b9;
-          font-size: 12px;
-        }
-        .sr-product-modal-description {
-          margin-top: 24px;
-          padding: 16px;
-          border: 1px solid #282623;
-          border-radius: 12px;
-          background: #191817;
-        }
-        .sr-product-modal-section-label {
-          margin-bottom: 8px;
-          color: #8d877e;
-          font-size: 10px;
-          font-weight: 700;
-          letter-spacing: .1em;
-          text-transform: uppercase;
-        }
-        .sr-product-modal-description-text {
-          margin: 0;
-          color: #c0bbb3;
-          font-size: 14px;
-          line-height: 1.75;
-          white-space: pre-wrap;
-          overflow-wrap: anywhere;
-        }
-        .sr-product-modal-delivery {
-          display: flex;
-          flex-wrap: wrap;
-          gap: 8px;
-          margin-top: 20px;
-        }
-        .sr-product-modal-bottom {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          gap: 16px;
-          margin-top: 26px;
-          padding-top: 20px;
-          border-top: 1px solid #2b2926;
-        }
-        .sr-product-modal-price {
-          color: #c8a97e;
-          font-size: clamp(24px, 2.5vw, 30px);
-          font-weight: 750;
-          line-height: 1.15;
-          overflow-wrap: anywhere;
-        }
-        .sr-product-modal-usd {
-          margin-top: 6px;
-          color: #77716a;
-          font-size: 12px;
-        }
-        .sr-product-modal-cart {
-          flex-shrink: 0;
-          min-height: 46px;
-          padding: 12px 16px;
-          border: 0;
-          border-radius: 10px;
-          background: #c8a97e;
-          color: #17130e;
-          font-size: 13px;
-          font-weight: 750;
-          cursor: pointer;
-          transition: background .18s ease, transform .18s ease;
-        }
-        .sr-product-modal-cart:hover {
-          background: #d8bb91;
-          transform: translateY(-1px);
-        }
-        .sr-product-modal-cart:focus-visible,
-        .sr-product-modal-close:focus-visible {
-          outline: 2px solid #f0d3a7;
-          outline-offset: 3px;
-        }
-        @media (max-width: 680px) {
-          .sr-product-modal-overlay {
-            align-items: center;
-            padding: 12px;
-          }
-          .sr-product-modal {
-            display: flex;
-            flex-direction: column;
-            width: 100%;
-            max-height: 94vh;
-            max-height: 94dvh;
-            border-radius: 16px;
-          }
-          .sr-product-modal-media {
-            flex: 0 0 auto;
-            min-height: 0;
-            height: clamp(210px, 34vh, 300px);
-            padding: 18px;
-          }
-          .sr-product-modal-image {
-            max-height: 100%;
-          }
-          .sr-product-modal-content {
-            overflow-y: auto;
-            padding: 22px 20px 20px;
-          }
-          .sr-product-modal-title {
-            font-size: 23px;
-          }
-          .sr-product-modal-meta {
-            margin-top: 14px;
-          }
-          .sr-product-modal-description {
-            margin-top: 18px;
-          }
-          .sr-product-modal-bottom {
-            align-items: flex-start;
-            margin-top: 20px;
-            padding-top: 16px;
-          }
-          .sr-product-modal-cart {
-            padding: 12px;
-            white-space: nowrap;
-          }
-        }
-        @media (max-width: 380px) {
-          .sr-product-modal-content {
-            padding-right: 15px;
-            padding-left: 15px;
-          }
-          .sr-product-modal-bottom {
-            gap: 10px;
-          }
-          .sr-product-modal-cart {
-            font-size: 12px;
-          }
-        }
-      `}</style>
+    <div className="pm-layer" onClick={onClose}>
+      <section className="pm" role="dialog" aria-modal="true" aria-label={`${item.title || "Product"} details`} onClick={event => event.stopPropagation()}>
+        <div className={`pm-media ${zoom ? "zoomed" : ""}`} onClick={toggleZoom}>
+          <img className="bg" src={itemImage} alt="" aria-hidden="true" />
+          <img className="fg" src={itemImage} alt={item.title || "Product listing"} style={zoom ? { transform: "scale(2.1)", transformOrigin: `${zoom.x}% ${zoom.y}%` } : undefined} />
+          <div className="pm-top" onClick={e => e.stopPropagation()}>
+            <button type="button" ref={closeRef} className="pm-round" onClick={onClose} aria-label="Close product details"><AIcon name="back" size={20} /></button>
+            <div className="pm-actions">
+              <button type="button" className="pm-round" onClick={share} aria-label="Share this listing"><AIcon name="share" size={19} /></button>
+              {onToggleFav && <button type="button" className={`pm-round fav ${isFav ? "on" : ""}`} onClick={onToggleFav} aria-pressed={isFav} aria-label={isFav ? "Remove from saved" : "Save for later"}><AIcon name="heart" size={20} stroke={2.1} /></button>}
+            </div>
+          </div>
+          <div className="pm-badges">
+            {isNew && <span className="pm-badge gold">New</span>}
+            <span className="pm-badge">{isRent ? "For rent" : item.type === "service" ? "Service" : item.category || "For sale"}</span>
+          </div>
+          {!zoom && <span className="pm-hint"><AIcon name="search" size={13} />Tap to zoom</span>}
+        </div>
 
-      <div
-        className="sr-product-modal-overlay"
-        onClick={onClose}
-      >
-        <section
-          className="sr-product-modal"
-          role="dialog"
-          aria-modal="true"
-          aria-label={`${item.title || "Product"} details`}
-          onClick={event => event.stopPropagation()}
-        >
-          <div className="sr-product-modal-media">
-            <img
-              className="sr-product-modal-image"
-              src={itemImage}
-              alt={item.title || "Product listing"}
-            />
-            <button
-              type="button"
-              className="sr-product-modal-close"
-              onClick={onClose}
-              aria-label="Close product details"
-              title="Close"
-            >
-              ×
+        <div className="pm-col">
+          {note && <div className="pm-toast" role="status">{note}</div>}
+          <div className="pm-scroll">
+            <div className="pm-body">
+              <div>
+                <div className="pm-eyebrow">{item.category || "Marketplace listing"}</div>
+                <h2 className="pm-title">{item.title || "Untitled listing"}</h2>
+              </div>
+
+              <div className="pm-price">
+                <b>₵{price.toLocaleString()}</b>
+                {isRent && <span className="per">per day</span>}
+                <span className="usd">≈ ${toUSD(price)} USD</span>
+              </div>
+
+              <div className="pm-chips">
+                {hasCondition && <span className="pm-chip"><AIcon name="sparkle" size={14} />{item.condition}</span>}
+                {isRent && item.maxDays && <span className="pm-chip"><AIcon name="calendar" size={14} />Up to {item.maxDays} days</span>}
+                <span className="pm-chip good"><AIcon name="shield" size={14} />Escrow protected</span>
+              </div>
+
+              <div className="pm-seller">
+                <span className="av" aria-hidden="true">{String(sellerName).charAt(0).toUpperCase()}</span>
+                <div><b>{sellerName}</b><small>{university ? <><AIcon name="graduation" size={13} />{university}</> : "Silk Road seller"}</small></div>
+                {rating > 0 && <span className="stars" aria-label={`Rated ${rating} out of 5`}><AIcon name="star" size={14} stroke={1.5} />{rating}</span>}
+              </div>
+
+              <div className="pm-card">
+                <span className="pm-label">About this item</span>
+                <p className={`pm-desc ${long && !expanded ? "clamp" : ""}`}>{description}</p>
+                {long && <button type="button" className="pm-more" onClick={() => setExpanded(e => !e)}>{expanded ? "Show less" : "Read more"}</button>}
+              </div>
+
+              {delivery.length > 0 && (
+                <div>
+                  <span className="pm-label">Delivery options</span>
+                  <div className="pm-delivery">
+                    {delivery.map(option => { const [icon, name, sub] = DELIVERY[option] || ["package", option, ""]; return (
+                      <div className="pm-opt" key={option}><span className="ic"><AIcon name={icon} size={19} /></span><div><b>{name}</b>{sub && <small>{sub}</small>}</div></div>
+                    ) })}
+                  </div>
+                </div>
+              )}
+
+              <div className="pm-trust">
+                <div><AIcon name="shield" size={20} />Paid only after delivery</div>
+                <div><AIcon name="bike" size={20} />Verified riders</div>
+                <div><AIcon name="phone" size={20} />Pay with MoMo</div>
+              </div>
+            </div>
+          </div>
+
+          <div className="pm-bar">
+            <div className="tot"><small>{isRent ? "Per day" : "Price"}</small><b>₵{price.toLocaleString()}</b></div>
+            <button type="button" className={`pm-add ${added ? "done" : ""}`} onClick={add}>
+              {added ? <><AIcon name="check" size={20} stroke={2.6} />Added to cart</> : <><AIcon name="cart" size={20} />Add to cart</>}
             </button>
           </div>
-
-          <div className="sr-product-modal-content">
-            <div className="sr-product-modal-category">
-              {item.category || "Marketplace listing"}
-            </div>
-            <h2 className="sr-product-modal-title">{item.title || "Untitled listing"}</h2>
-            <div className="sr-product-modal-muted">
-              Listed by <span style={{ color: "#c8c2b9", fontWeight: 650 }}>{sellerName}</span>
-            </div>
-            {university && (
-              <div className="sr-product-modal-muted" style={{ marginTop: 4 }}>
-                🎓 {university}
-              </div>
-            )}
-
-            {(rating > 0 || (item.condition && item.condition !== "N/A")) && (
-              <div className="sr-product-modal-meta">
-                {rating > 0 && (
-                  <div className="sr-product-modal-pill" aria-label={`Rated ${rating} out of 5`}>
-                    <span style={{ color: "#c8a97e", letterSpacing: ".04em" }}>
-                      {"★".repeat(Math.max(0, Math.min(5, Math.round(rating))))}
-                      {"☆".repeat(5 - Math.max(0, Math.min(5, Math.round(rating))))}
-                    </span>
-                    <span>{rating}</span>
-                  </div>
-                )}
-                {item.condition && item.condition !== "N/A" && (
-                  <div className="sr-product-modal-pill">
-                    Condition: <strong style={{ color: "#f0ede8" }}>{item.condition}</strong>
-                  </div>
-                )}
-              </div>
-            )}
-
-            <div className="sr-product-modal-description">
-              <div className="sr-product-modal-section-label">About this item</div>
-              <p className="sr-product-modal-description-text">{description}</p>
-            </div>
-
-            {delivery.length > 0 && (
-              <div className="sr-product-modal-delivery-section">
-                <div className="sr-product-modal-section-label" style={{ marginTop: 20 }}>
-                  Delivery options
-                </div>
-                <div className="sr-product-modal-delivery">
-                  {delivery.map(option => (
-                    <span className="sr-product-modal-pill" key={option}>
-                      {option === "Pickup"
-                        ? "📍 Campus Pickup"
-                        : option === "Rider"
-                          ? "🛵 Rider Delivery"
-                          : option === "Shipping"
-                            ? "📦 Shipping"
-                            : option}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            <div className="sr-product-modal-bottom">
-              <div>
-                <div className="sr-product-modal-price">₵{price.toLocaleString()}</div>
-                <div className="sr-product-modal-usd">${toUSD(price)} USD</div>
-              </div>
-              <button
-                type="button"
-                className="sr-product-modal-cart"
-                onClick={() => {
-                  onCart(item)
-                  onClose()
-                }}
-              >
-                🛒 Add to Cart
-              </button>
-            </div>
-          </div>
-        </section>
-      </div>
-    </>
+        </div>
+      </section>
+    </div>
   )
 }
 
