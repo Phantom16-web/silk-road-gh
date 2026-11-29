@@ -98,7 +98,7 @@ function EmptyArt() {
   </svg>
 }
 
-export function NotificationBell({ sellerId, userId, audience = "user", onClick }) {
+export function NotificationBell({ sellerId, userId, audience = "user", onClick, variant = "bell" }) {
   const id = userId || sellerId
   const { items, unread, loading, error, fresh, reload, markRead, markAll } = useNotifications(audience, id)
   const [open, setOpen] = useState(false)
@@ -123,10 +123,16 @@ export function NotificationBell({ sellerId, userId, audience = "user", onClick 
   shown.forEach(n => { const label = dayLabel(n.createdAt); const last = groups[groups.length - 1]; if (last && last.label === label) last.rows.push(n); else groups.push({ label, rows: [n] }) })
 
   return <>
-    <button type="button" className={`nc-bell ${ringing ? "ring" : ""} ${unread ? "has" : ""}`} onClick={() => setOpen(true)} aria-label={`Notifications${unread ? `, ${unread} unread` : ""}`} aria-haspopup="dialog">
-      <Icon name="bell" size={19} />
-      {unread > 0 && <span className="nc-badge" key={unread}>{unread > 99 ? "99+" : unread}</span>}
-    </button>
+    {variant === "row"
+      ? <button type="button" className="nc-row" onClick={() => setOpen(true)} aria-haspopup="dialog">
+          <span className="ic"><Icon name="bell" size={19} /></span>
+          <span className="tx"><b>Notifications</b><small>{unread ? `${unread} unread` : "You’re all caught up"}</small></span>
+          {unread > 0 && <span className="nc-pill">{unread}</span>}
+        </button>
+      : <button type="button" className={`nc-bell ${ringing ? "ring" : ""} ${unread ? "has" : ""}`} onClick={() => setOpen(true)} aria-label={`Notifications${unread ? `, ${unread} unread` : ""}`} aria-haspopup="dialog">
+          <Icon name="bell" size={19} />
+          {unread > 0 && <span className="nc-badge" key={unread}>{unread > 99 ? "99+" : unread}</span>}
+        </button>}
     {open && createPortal(<div className="nc-layer" role="presentation">
       <div className="nc-backdrop" onClick={() => setOpen(false)} />
       <aside className="nc-drawer" role="dialog" aria-modal="true" aria-label="Notifications">
@@ -171,4 +177,4 @@ export function NotificationBell({ sellerId, userId, audience = "user", onClick 
   </>
 }
 
-export const RiderNotificationBell = () => <NotificationBell audience="rider" />
+export const RiderNotificationBell = props => <NotificationBell audience="rider" {...props} />
