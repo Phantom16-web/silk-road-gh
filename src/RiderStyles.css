@@ -75,3 +75,7 @@
 .rd-tabbar em{position:absolute;top:4px;right:calc(50% - 26px);min-width:18px;height:18px;padding:0 5px;border-radius:999px;display:grid;place-items:center;font-style:normal;font-size:10px;font-weight:800;color:#1a140e;background:linear-gradient(135deg,var(--gold-hi),var(--gold-lo))}
 .rd-tabbar .dot{position:absolute;top:8px;right:calc(50% - 20px);width:9px;height:9px;border-radius:50%;background:var(--blue);box-shadow:0 0 8px var(--blue)}
 @media(prefers-reduced-motion:reduce){.rd-radar i,.rd-card,.rd-empty .art,.rd-done circle,.rd-done path,.rd-refresh.spin svg{animation:none}.rd-done circle,.rd-done path{stroke-dashoffset:0}}
+
+.rd-pill{display:inline-flex;align-items:center;gap:7px;padding:7px 12px;border-radius:999px;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);background:#14120f;border:1px solid var(--line2)}
+.rd-pill i{width:8px;height:8px;border-radius:50%;background:var(--dim)}.rd-pill.on{color:var(--green);background:#10231a55;border-color:#1f5c3f}.rd-pill.on i{background:var(--green);box-shadow:0 0 0 0 #4fbf8a80;animation:rdPing 2s infinite}
+@keyframes rdPing{0%{box-shadow:0 0 0 0 #4fbf8a80}70%,100%{box-shadow:0 0 0 8px #4fbf8a00}}
