@@ -1,31 +1,32 @@
 import { useState, useEffect, useRef } from "react"
 import "./NotificationCenter.css"
 import { Icon } from "./NotificationIcon"
+import { scopedKey } from "./sessionGuard"
 import { kindOf } from "./notificationKinds"
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000/api"
 const SOCKET_URL = API_URL.replace(/\/api\/?$/, "")
-const STORAGE_KEY = "silkroad_orders"
-const NOTIF_KEY = "silkroad_seller_notifications"
+const STORAGE_KEY = () => scopedKey("silkroad_orders")
+const NOTIF_KEY = () => scopedKey("silkroad_seller_notifications")
 let socketInstance = null
 let registeredId = null
 let connectionSequence = 0
 const notificationListeners = new Set()
 const toastListeners = new Set()
 let toastQueue = []
-const readCache = () => { try { return JSON.parse(localStorage.getItem(NOTIF_KEY) || "[]") } catch { return [] } }
+const readCache = () => { try { return JSON.parse(localStorage.getItem(NOTIF_KEY()) || "[]") } catch { return [] } }
 const notify = () => { notificationListeners.forEach(fn => fn()); window.dispatchEvent(new Event("silkroad_notifications_changed")) }
 const authHeaders = () => ({ Authorization: `Bearer ${localStorage.getItem("silkroad_token") || ""}` })
 
 export function generateOrderId() { return `SR-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}` }
-export function getOrders() { try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}") } catch { return {} } }
+export function getOrders() { try { return JSON.parse(localStorage.getItem(STORAGE_KEY()) || "{}") } catch { return {} } }
 export function getOrder(id) { return getOrders()[id] || null }
-export function saveOrder(order) { try { const all = getOrders(); all[order.id] = { ...order, updatedAt: Date.now() }; localStorage.setItem(STORAGE_KEY, JSON.stringify(all)) } catch {} }
+export function saveOrder(order) { try { const all = getOrders(); all[order.id] = { ...order, updatedAt: Date.now() }; localStorage.setItem(STORAGE_KEY(), JSON.stringify(all)) } catch {} }
 export function updateOrder(id, patch) { const order = getOrder(id); if (order) saveOrder({ ...order, ...patch }) }
 export function getSellerNotifications(sellerId) { return readCache().filter(n => String(n.sellerId) === String(sellerId)).sort((a,b) => new Date(b.createdAt) - new Date(a.createdAt)) }
 function setSellerNotifications(sellerId, incoming) {
   const others = readCache().filter(n => String(n.sellerId) !== String(sellerId))
-  localStorage.setItem(NOTIF_KEY, JSON.stringify([...incoming, ...others].slice(0, 500)))
+  localStorage.setItem(NOTIF_KEY(), JSON.stringify([...incoming, ...others].slice(0, 500)))
   notify()
 }
 export async function refreshSellerNotifications(sellerId) {
