@@ -211,3 +211,7 @@ body{font-family:var(--sr-sans);background:var(--sr-bg)}
   .sr-hero{padding:22px 18px}.sr-hero h2{font-size:clamp(28px,9vw,36px)}.sr-art{height:250px;margin-top:0}.sr-art .tile{border-radius:18px}.sr-art .tile b{font-size:11px}.sr-art .float{font-size:11px;padding:7px 11px}.sr-art .f1{left:0}
   .sr-quick{grid-template-columns:1fr 1fr}.sr-quick button{height:58px;padding:0 12px;font-size:13px;gap:9px}.sr-quick .ic{width:32px;height:32px}
 }
+
+/* Shown when another tab changed which account this browser is signed in to */
+.sr-sessionbar{position:sticky;top:0;z-index:120;display:flex;align-items:center;gap:10px;padding:10px 16px;font-size:13px;font-weight:650;color:#1a140e;background:linear-gradient(110deg,var(--sr-gold-hi),var(--sr-gold-lo))}
+.sr-sessionbar span{flex:1;min-width:0}.sr-sessionbar button{min-height:0;width:28px;height:28px;border:0;border-radius:50%;background:#1a140e22;color:#1a140e;cursor:pointer;display:grid;place-items:center}
