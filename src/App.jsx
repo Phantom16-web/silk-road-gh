@@ -20,6 +20,7 @@ import { getListings, getListing } from "./api"
 import "./Home.css"
 import { AIcon } from "./AccountIcons"
 import HeroArt from "./HeroArt"
+import { setSessionUser, tokenUserId, scopedKey } from "./sessionGuard"
 import ProductCard from "./ProductCard"
 import ProductModal from "./ProductModal"
 import AdvancedSearch from "./AdvancedSearch"
@@ -242,8 +243,11 @@ function App() {
   const [rateLoading, setRateLoading]         = useState(true)
   const [rateAt, setRateAt]                   = useState(null)
   const [activeCategory, setActiveCategory]   = useState("All")
-  const [favs, setFavs]                       = useState(() => { try { return JSON.parse(localStorage.getItem("silkroad_favs") || "[]") } catch { return [] } })
-  const toggleFav = id => setFavs(prev => { const next = prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]; try { localStorage.setItem("silkroad_favs", JSON.stringify(next)) } catch { /* private mode */ } return next })
+  const readFavs = () => { try { return JSON.parse(localStorage.getItem(scopedKey("silkroad_favs")) || "[]") } catch { return [] } }
+  const [favs, setFavs]                       = useState(readFavs)
+  const [sessionNotice, setSessionNotice]     = useState("")
+  const userRef = useRef(null)
+  const toggleFav = id => setFavs(prev => { const next = prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]; try { localStorage.setItem(scopedKey("silkroad_favs"), JSON.stringify(next)) } catch { /* private mode */ } return next })
   const [cart, setCart]                       = useState([])
   const [cartOpen, setCartOpen]               = useState(false)
   const [checkoutOpen, setCheckoutOpen]       = useState(false)
@@ -522,6 +526,47 @@ function App() {
         })
     }
   }, [])
+
+  // Keep what the screen shows and who the requests act as in agreement, across tabs.
+  useEffect(() => { userRef.current = user; setSessionUser(user?._id || null); setFavs(readFavs()) }, [user]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    let busy = false
+    const resync = async () => {
+      if (busy) return
+      const token = localStorage.getItem("silkroad_token")
+      const tokenId = token ? tokenUserId(token) : null
+      const shown = userRef.current?._id ? String(userRef.current._id) : null
+      if ((tokenId || null) === shown) return
+      busy = true
+      try {
+        if (!tokenId) {
+          disconnectSocket(); setUser(null); setShowAccount(false)
+          if (shown) setSessionNotice("You were signed out in another tab.")
+          return
+        }
+        const { getMe } = await import("./api")
+        setSessionUser(null) // this one request must pass the guard: it is how we learn who the new account is
+        const data = await getMe()
+        if (data && data.code === "SESSION_CHANGED") return
+        if (data && data._id) {
+          const u = { _id: data._id, name: data.name, email: data.email, university: data.university, phone: data.phone, role: data.role,
+            joined: new Date(data.createdAt || Date.now()).toLocaleDateString("en-GB", { month: "long", year: "numeric" }) }
+          disconnectSocket(); setUser(u); connectSellerSocket(u._id)
+          setSessionNotice(shown ? `Another tab signed in as ${u.name}, so this tab switched to that account.` : "")
+        } else { localStorage.removeItem("silkroad_token"); disconnectSocket(); setUser(null) }
+      } catch { /* offline: try again on the next focus */ } finally { busy = false }
+    }
+    const onStorage = e => { if (e.key === "silkroad_token" || e.key === null) resync() }
+    const onVisible = () => { if (document.visibilityState === "visible") resync() }
+    window.addEventListener("storage", onStorage)
+    window.addEventListener("focus", resync)
+    window.addEventListener("silkroad_session_changed", resync)
+    document.addEventListener("visibilitychange", onVisible)
+    return () => {
+      window.removeEventListener("storage", onStorage); window.removeEventListener("focus", resync)
+      window.removeEventListener("silkroad_session_changed", resync); document.removeEventListener("visibilitychange", onVisible)
+    }
+  }, [])
   useEffect(() => {
     const handler = () => setNotifTick(t => t + 1)
     window.addEventListener("silkroad_new_order", handler)
@@ -608,6 +653,12 @@ function App() {
 
   return (
     <div className="sr-app">
+      {sessionNotice && (
+        <div className="sr-sessionbar" role="status">
+          <AIcon name="alert" size={16} /><span>{sessionNotice}</span>
+          <button type="button" onClick={() => setSessionNotice("")} aria-label="Dismiss"><AIcon name="close" size={14} /></button>
+        </div>
+      )}
       <header className="sr-header">
         <div className="sr-bar">
           <button type="button" className="sr-brand" onClick={() => changePage("buy")} aria-label="Silk Road home">
@@ -833,6 +884,7 @@ function App() {
       )}
       {showAccount && user && (
         <Account
+          key={user._id}
           user={user}
           onSignOut={() => {
             disconnectSocket()
