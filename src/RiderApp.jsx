@@ -3,6 +3,7 @@ import { io } from "socket.io-client"
 import { RiderNotificationBell } from "./NotificationCenter"
 import { fireToast } from "./OrderTracker"
 import "./RiderStyles.css"
+import { setRiderSessionUser, tokenUserId } from "./sessionGuard"
 import { AIcon } from "./AccountIcons"
 
 const API_URL    = import.meta.env.VITE_API_URL || "http://localhost:5000/api"
@@ -94,6 +95,28 @@ export default function RiderApp({ rider: initialRider, onSignOut }) {
 
   // ── Initial fetch ──────────────────────────────────────────────────────────
   useEffect(() => { fetchJobsAndActive() }, [])
+
+  // Refresh the moment something about this rider's job changes (for example the seller confirms identity).
+  useEffect(() => {
+    const refresh = () => fetchJobsAndActive()
+    window.addEventListener("silkroad_rider_notification", refresh)
+    return () => window.removeEventListener("silkroad_rider_notification", refresh)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (activeDelivery?.status !== "accepted" || activeDelivery?.sellerIdentityVerifiedAt) return undefined
+    const timer = setInterval(() => fetchJobsAndActive(), 6000)
+    return () => clearInterval(timer)
+  }, [activeDelivery?.status, activeDelivery?.sellerIdentityVerifiedAt]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // This tab must keep acting as the rider it shows. If another tab signs in as someone else, reload to match it.
+  useEffect(() => {
+    setRiderSessionUser(rider._id)
+    const reload = () => window.location.reload()
+    const onStorage = e => { if (e.key === "silkroad_rider_token" || e.key === "silkroad_rider" || e.key === null) reload() }
+    const onFocus = () => { const id = tokenUserId(localStorage.getItem("silkroad_rider_token")); if (id && String(id) !== String(rider._id)) reload() }
+    window.addEventListener("storage", onStorage); window.addEventListener("focus", onFocus); window.addEventListener("silkroad_rider_session_changed", reload)
+    return () => { setRiderSessionUser(null); window.removeEventListener("storage", onStorage); window.removeEventListener("focus", onFocus); window.removeEventListener("silkroad_rider_session_changed", reload) }
+  }, [rider._id])
 
   // Test riders only see Testing Mode jobs. Ask the server so the badge is right even on an old session.
   useEffect(() => { riderCall("/rider-auth/me").then(me => setIsTestRider(Boolean(me?.isTestRider))).catch(() => {}) }, [])
@@ -343,7 +366,18 @@ export default function RiderApp({ rider: initialRider, onSignOut }) {
 
             {actionError && <div role="alert" className="rd-err"><AIcon name="alert" size={17} /><span>{actionError}</span><button type="button" onClick={() => setActionError("")} aria-label="Dismiss"><AIcon name="close" size={15} /></button></div>}
 
-            {activeDelivery.status === "accepted" && <button type="button" className="rd-btn primary" onClick={handlePickedUp} disabled={actionLoading === "pickup"}>{actionLoading === "pickup" ? "Updating…" : <><AIcon name="package" size={20} />I’ve picked up the package</>}</button>}
+            {activeDelivery.status === "accepted" && !activeDelivery.sellerIdentityVerifiedAt && (
+              <div className="rd-wait" role="status">
+                <div className="ring" aria-hidden="true"><i /><i /><AIcon name="shield" size={24} /></div>
+                <b>Waiting for the seller to confirm you</b>
+                <span>Go to the pick-up point and show your face. The seller checks it against your approved photo, then you can collect the package. This updates by itself.</span>
+              </div>
+            )}
+            {activeDelivery.status === "accepted" && (
+              <button type="button" className="rd-btn primary" onClick={handlePickedUp} disabled={actionLoading === "pickup" || !activeDelivery.sellerIdentityVerifiedAt}>
+                {actionLoading === "pickup" ? "Updating…" : !activeDelivery.sellerIdentityVerifiedAt ? <><AIcon name="lock" size={19} />Locked until the seller confirms you</> : <><AIcon name="package" size={20} />I’ve picked up the package</>}
+              </button>
+            )}
             {activeDelivery.status === "picked_up" && <button type="button" className="rd-btn green" onClick={handleDelivered} disabled={actionLoading === "deliver"}>{actionLoading === "deliver" ? "Getting the code ready…" : <><AIcon name="check" size={20} />I’ve arrived · ask for the code</>}</button>}
 
             {activeDelivery.status === "delivered" && (<>
