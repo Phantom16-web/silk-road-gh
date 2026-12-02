@@ -79,3 +79,8 @@
 .rd-pill{display:inline-flex;align-items:center;gap:7px;padding:7px 12px;border-radius:999px;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);background:#14120f;border:1px solid var(--line2)}
 .rd-pill i{width:8px;height:8px;border-radius:50%;background:var(--dim)}.rd-pill.on{color:var(--green);background:#10231a55;border-color:#1f5c3f}.rd-pill.on i{background:var(--green);box-shadow:0 0 0 0 #4fbf8a80;animation:rdPing 2s infinite}
 @keyframes rdPing{0%{box-shadow:0 0 0 0 #4fbf8a80}70%,100%{box-shadow:0 0 0 8px #4fbf8a00}}
+
+.rd-wait{display:grid;justify-items:center;text-align:center;gap:8px;padding:22px 20px;border-radius:22px;background:linear-gradient(160deg,#2a2113,#13100c);border:1.5px solid #5a4a2e}
+.rd-wait b{font-size:16.5px;color:var(--gold-hi)}.rd-wait span{font-size:13.5px;line-height:1.6;color:var(--muted);max-width:36ch}
+.rd-wait .ring{position:relative;width:60px;height:60px;display:grid;place-items:center;color:var(--gold);margin-bottom:4px}
+.rd-wait .ring i{position:absolute;inset:6px;border-radius:50%;border:1.5px solid #d7b98288;animation:rdRadar 2.4s ease-out infinite}.rd-wait .ring i:nth-child(2){animation-delay:1.2s}
