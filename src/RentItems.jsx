@@ -1,3 +1,4 @@
+import { scopedKey } from "./sessionGuard"
 import { useEffect, useState } from "react"
 import { getListings } from "./api"
 
@@ -25,7 +26,7 @@ export default function RentItems({ rate, initialListing = null }) {
   const [availability, setAvailability] = useState(null)
   const [contact, setContact] = useState("")
   const [accept, setAccept] = useState(false)
-  const [order, setOrder] = useState(() => { try { return JSON.parse(localStorage.getItem("sr_pending_rental_order") || "null") } catch { return null } })
+  const [order, setOrder] = useState(() => { try { return JSON.parse(localStorage.getItem(scopedKey("sr_pending_rental_order")) || "null") } catch { return null } })
   const [paymentMethod, setPaymentMethod] = useState("paystack")
   const [bookings, setBookings] = useState([])
   const [paymentReference, setPaymentReference] = useState("")
@@ -82,7 +83,7 @@ export default function RentItems({ rate, initialListing = null }) {
       const reserved = await api("/rentals/reserve", { method: "POST", body: JSON.stringify({ listingId: selected._id }) })
       const data = await api("/orders", { method: "POST", body: JSON.stringify({ listingId: selected._id, reservationId: reserved.reservationId, type: "rent", rentalDays: days, amount: price, contactInfo: contact.trim(), deliveryMethod: "pickup", paymentMethod }) })
       const pending = { id: data.orderId, amount: data.order?.amount ?? price, environment: data.environment, status: data.paymentStatus, paymentMethod, listingId: selected._id }
-      setOrder(pending); localStorage.setItem("sr_pending_rental_order", JSON.stringify(pending))
+      setOrder(pending); localStorage.setItem(scopedKey("sr_pending_rental_order"), JSON.stringify(pending))
       setNotice(paymentMethod === "paystack" ? "Order created. Continue to Paystack to pay. Escrow remains unverified until the server confirms payment." : "Order created. Submit your actual MoMo payment evidence for administrator review.")
     } catch (e) { setError(e.message) }
     finally { setBusy(false) }
@@ -97,7 +98,7 @@ export default function RentItems({ rate, initialListing = null }) {
       const result = await api(`/payments/paystack/${encodeURIComponent(order.id)}`, { method: "POST", body: "{}" })
       if (!result.authorizationUrl || !/^https:\/\//i.test(result.authorizationUrl)) throw new Error("No valid Paystack checkout URL was returned.")
       const pending = { ...order, paymentId: result.payment?.id || result.payment?._id || null }
-      setOrder(pending); localStorage.setItem("sr_pending_rental_order", JSON.stringify(pending))
+      setOrder(pending); localStorage.setItem(scopedKey("sr_pending_rental_order"), JSON.stringify(pending))
       window.location.assign(result.authorizationUrl)
     } catch (e) { setError(e.message) } finally { setBusy(false) }
   }
@@ -125,7 +126,7 @@ export default function RentItems({ rate, initialListing = null }) {
     resetMessage(); setBusy(true)
     try {
       const data = await api(`/rentals/orders/${encodeURIComponent(order.id)}/activate`, { method: "POST", body: JSON.stringify({ acceptAccountability: accept }) })
-      setNotice(data.message); await loadBookings(); setTab("mine"); setOrder(null); localStorage.removeItem("sr_pending_rental_order"); setSelected(null)
+      setNotice(data.message); await loadBookings(); setTab("mine"); setOrder(null); localStorage.removeItem(scopedKey("sr_pending_rental_order")); setSelected(null)
     } catch (e) { setError(`${e.message} Wait for verified escrow before activation.`) }
     finally { setBusy(false) }
   }
@@ -137,7 +138,7 @@ export default function RentItems({ rate, initialListing = null }) {
     } catch (e) { setError(e.message) }
     finally { setBusy(false) }
   }
-  const open = item => { setAvailability(null); setSelected(item); setOrder(null); localStorage.removeItem("sr_pending_rental_order"); setDays(1); setAccept(false); setContact(""); resetMessage() }
+  const open = item => { setAvailability(null); setSelected(item); setOrder(null); localStorage.removeItem(scopedKey("sr_pending_rental_order")); setDays(1); setAccept(false); setContact(""); resetMessage() }
 
   return <main style={{ maxWidth: 1120, margin: "0 auto", padding: "32px 16px 90px", color: "#f8f4ed" }}>
     <header style={{ marginBottom: 26 }}><div style={{ color: gold, fontSize: 12, letterSpacing: 3, fontWeight: 800 }}>SILK ROAD GH · RENTALS</div><h1 style={{ fontSize: "clamp(28px,5vw,44px)", margin: "8px 0" }}>Borrow what you need.</h1><p style={{ color: "#aaa" }}>Rent from fellow students. Escrow, accountability and returns are tracked by Silk Road.</p></header>
