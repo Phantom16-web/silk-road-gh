@@ -127,6 +127,64 @@ function RiderSheet({ order, user, onClose, onDone }) {
   </div>, document.body)
 }
 
+// ── Confirm the rider is who they say they are, BEFORE handing over the item ────
+function RiderVerify({ order, onChanged }) {
+  const [info, setInfo]           = useState(null)
+  const [busy, setBusy]           = useState("")
+  const [error, setError]         = useState("")
+  const [reporting, setReporting] = useState(false)
+  const [reason, setReason]       = useState("")
+  const base = `/group-lifecycle/rider-funding/${encodeURIComponent(order.orderId)}`
+
+  useEffect(() => {
+    let live = true
+    apiJson(`${base}/rider-identity`).then(d => { if (live) setInfo(d) }).catch(e => { if (live) setError(e.message) })
+    return () => { live = false }
+  }, [base, order.delivery?.id])
+
+  const confirm = async () => {
+    setBusy("ok"); setError("")
+    try { await apiJson(`${base}/verify-rider`, { method: "POST" }); onChanged() } catch (e) { setError(e.message) }
+    setBusy("")
+  }
+  const report = async () => {
+    if (reason.trim().length < 10) { setError("Tell us what doesn’t match (at least 10 characters)."); return }
+    setBusy("bad"); setError("")
+    try { await apiJson(`${base}/report-rider-mismatch`, { method: "POST", body: JSON.stringify({ reason: reason.trim() }) }); onChanged() } catch (e) { setError(e.message) }
+    setBusy("")
+  }
+  const rider = info?.rider
+
+  return (
+    <div className="ac-verify">
+      <div className="ac-verify-head"><span className="ic"><AIcon name="shield" size={20} /></span>
+        <div><b>Confirm it’s really them</b><small>Match the face below with the person at your door before you hand anything over.</small></div></div>
+      <div className="ac-verify-body">
+        <div className="pic">{rider?.photoUrl ? <img src={rider.photoUrl} alt={`Approved photo of ${rider.name}`} /> : <AIcon name="user" size={44} />}</div>
+        <div className="who"><b>{rider?.name || order.delivery?.rider?.name || "Your rider"}</b>
+          <span>{order.delivery?.rider?.vehicle || "Rider"} · approved by Silk Road</span>
+          {order.delivery?.rider?.phone && <a href={`tel:${order.delivery.rider.phone}`} className="ac-pillbtn"><AIcon name="phone" size={14} />Call rider</a>}</div>
+      </div>
+      {info && !rider?.photoApproved && <div role="alert" className="ac-alert">This rider has no currently approved photo. Do not hand over the item.</div>}
+      {!reporting ? (
+        <div className="ac-verify-actions">
+          <button type="button" className="ac-btn primary" disabled={busy !== "" || !rider?.photoApproved} onClick={confirm}>{busy === "ok" ? "Confirming…" : <><AIcon name="check" size={18} stroke={2.6} />Yes, this is the rider</>}</button>
+          <button type="button" className="ac-btn danger" disabled={busy !== ""} onClick={() => setReporting(true)}>That’s not them</button>
+        </div>
+      ) : (
+        <div className="ac-verify-report">
+          <label htmlFor={`rep-${order.orderId}`}>What doesn’t match?</label>
+          <textarea id={`rep-${order.orderId}`} className="ac-input" rows={3} value={reason} onChange={e => setReason(e.target.value)} placeholder="For example: a different person came, not the one in the photo." />
+          <div className="ac-row"><button type="button" className="ac-btn ghost" disabled={busy !== ""} onClick={() => { setReporting(false); setError("") }}>Back</button>
+            <button type="button" className="ac-btn danger" disabled={busy !== ""} onClick={report}>{busy === "bad" ? "Sending…" : "Report and cancel this rider"}</button></div>
+          <p className="ac-hint">The rider is removed from this order, your rider fee is released back, and you can request another rider.</p>
+        </div>
+      )}
+      {error && <div role="alert" className="ac-alert">{error}</div>}
+    </div>
+  )
+}
+
 // ── One seller order ───────────────────────────────────────────────────────────
 export function SellerOrderCard({ order, user, onChanged }) {
   const stage = useMemo(() => orderStage(order), [order])
@@ -196,11 +254,13 @@ export function SellerOrderCard({ order, user, onChanged }) {
       <div><b>Finding a rider near you…</b><span>{d?.fee ? `${cedi(d.fee)} rider fee reserved. ` : ""}You’ll be notified the moment one accepts.</span></div>
       <button type="button" className="ac-btn ghost sm" disabled={busy} onClick={cancelRider}>Cancel request</button></div>}
 
-    {(stage === "rider_assigned" || stage === "on_the_way") && d?.rider && <div className="ac-rider">
+    {stage === "rider_assigned" && d?.rider && !d.identityVerified && <RiderVerify order={order} onChanged={onChanged} />}
+    {(stage === "on_the_way" || (stage === "rider_assigned" && d?.identityVerified)) && d?.rider && <div className="ac-rider">
       <div className="av">{d.rider.photoUrl ? <img src={d.rider.photoUrl} alt="" /> : d.rider.name?.[0]}</div>
-      <div><b>{d.rider.name}</b><span>{d.rider.vehicle || "Rider"} · {stage === "rider_assigned" ? "heading to you for pick-up" : "delivering to the buyer"}</span></div>
+      <div><b>{d.rider.name}</b><span>{d.rider.vehicle || "Rider"} · {stage === "rider_assigned" ? "identity confirmed, ready to collect" : "delivering to the buyer"}</span></div>
       {d.rider.phone && <a href={`tel:${d.rider.phone}`} className="ac-pillbtn"><AIcon name="phone" size={14} />Call</a>}
     </div>}
+    {stage === "rider_assigned" && d?.identityVerified && <div className="ac-note good"><AIcon name="check" size={16} />You confirmed this rider. Hand over the item.</div>}
 
     {stage === "awaiting_code" && (d?.rider
       ? <div className="ac-note"><AIcon name="clock" size={16} />The rider is at the buyer’s door. The buyer gives them the code, then your payout is released automatically.</div>
