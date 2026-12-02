@@ -10,6 +10,7 @@ export const KINDS = {
   delivery_requested: { icon: "bike", tone: "gold", title: "A rider was requested" },
   rider_approved: { icon: "check", tone: "green", title: "You are approved" },
   rider_rejected: { icon: "alert", tone: "red", title: "Identity review needs attention" },
+  rider_verified: { icon: "check", tone: "green", title: "Seller confirmed you" },
   new_delivery_job: { icon: "bike", tone: "gold", title: "New delivery job" },
   delivery_accepted: { icon: "bike", tone: "gold", title: "Rider accepted" },
   delivery_picked_up: { icon: "package", tone: "blue", title: "Package picked up" },
