@@ -1,4 +1,5 @@
 // Older flows kept as they were: rentals, services and the manual-payment order inbox.
+import { scopedKey } from "./sessionGuard"
 import { useState, useEffect, useRef } from "react"
 import SellerCommissionNotices from "./SellerCommissionNotices"
 import SellerRiderIdentitySlot from "./SellerRiderIdentitySlot"
@@ -461,9 +462,9 @@ function SelfDeliveryModal({ notification, onClose }) {
     const code = Math.floor(100000 + Math.random() * 900000).toString()
     setOtp(code)
     try {
-      const otps = JSON.parse(localStorage.getItem("silkroad_delivery_otps") || "{}")
+      const otps = JSON.parse(localStorage.getItem(scopedKey("silkroad_delivery_otps")) || "{}")
       otps[notification.orderId] = { otp: code, createdAt: Date.now(), expiresAt: Date.now() + 30 * 60 * 1000 }
-      localStorage.setItem("silkroad_delivery_otps", JSON.stringify(otps))
+      localStorage.setItem(scopedKey("silkroad_delivery_otps"), JSON.stringify(otps))
     } catch {}
     setStep("enter_otp")
   }
@@ -547,7 +548,7 @@ function SelfDeliveryModal({ notification, onClose }) {
 }
 
 // ── Notifications Tab ──────────────────────────────────────────────────────────
-const NOTIFICATIONS_KEY = "silkroad_seller_notifications"
+const NOTIFICATIONS_KEY = () => scopedKey("silkroad_seller_notifications")
 
 export function NotificationsTab({ user, onSaleComplete }) {
   const [notifications, setNotifications]     = useState([])
@@ -599,9 +600,9 @@ export function NotificationsTab({ user, onSaleComplete }) {
   const handleClearAll = () => {
     if (!clearConfirm) { setClearConfirm(true); return }
     try {
-      const all      = JSON.parse(localStorage.getItem(NOTIFICATIONS_KEY) || "[]")
+      const all      = JSON.parse(localStorage.getItem(NOTIFICATIONS_KEY()) || "[]")
       const filtered = all.filter(n => n.sellerId !== String(user._id))
-      localStorage.setItem(NOTIFICATIONS_KEY, JSON.stringify(filtered))
+      localStorage.setItem(NOTIFICATIONS_KEY(), JSON.stringify(filtered))
     } catch {}
     setNotifications([])
     setClearConfirm(false)
