@@ -25,8 +25,8 @@ async function riderCall(endpoint, method = "GET", body = null) {
   }
   if (body !== null && method !== "GET") opts.body = JSON.stringify(body)
   const res  = await fetch(`${API_URL}${endpoint}`, opts)
-  const data = await res.json()
-  if (!res.ok) throw new Error(data.message || `HTTP ${res.status}`)
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) throw Object.assign(new Error(data.message || `HTTP ${res.status}`), { code: data.code, status: res.status })
   return data
 }
 
@@ -250,8 +250,22 @@ export default function RiderApp({ rider: initialRider, onSignOut }) {
     if (!id) { setOtpError("Delivery ID missing."); return }
     setOtpLoading(true); setOtpError("")
     try {
-      const res = await riderCall(`/deliveries/${id}/confirm-otp`, "PUT", { otp: otpInput.trim() })
-      setActive(res.delivery)
+      // Grouped checkouts have their own confirmation (the older delivery route is blocked for them on purpose).
+      let finished
+      try {
+        const res = await riderCall(`/group-lifecycle/deliveries/${id}/confirm-rider-delivery`, "POST", { deliveryCode: otpInput.trim() })
+        if (!res.verified) {
+          setOtpError(`${res.message || "That code is not right."}${res.attemptsRemaining != null ? ` ${res.attemptsRemaining} tries left.` : ""}`)
+          setOtpLoading(false)
+          return
+        }
+        finished = { ...activeDelivery, status: "completed", otpVerified: true }
+      } catch (err) {
+        if (err.code !== "NOT_GROUPED") throw err
+        const res = await riderCall(`/deliveries/${id}/confirm-otp`, "PUT", { otp: otpInput.trim() }) // older, non-grouped deliveries
+        finished = res.delivery
+      }
+      setActive(finished)
       setEarnings(e => ({ total: e.total + (activeDelivery.deliveryFee || 0), deliveries: e.deliveries + 1 }))
       setOtpInput("")
       setTimeout(() => { setActive(null); setTab("jobs"); fetchJobsAndActive() }, 3000)
