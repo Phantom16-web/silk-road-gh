@@ -5,6 +5,7 @@ import { CountMoney, AreaChart, Donut, Bars } from "./accountKit"
 import { cedi, cediShort, apiJson, timeAgo, orderStage } from "./accountUtils"
 import { SellerOrderCard } from "./SellerFulfillment"
 import PayoutsPanel from "./PayoutsPanel"
+import ReviewSheet, { Stars } from "./ReviewSheet"
 import { ActiveRentals, ActiveServices, NotificationsTab } from "./AccountLegacy"
 import { updateProfile, changePassword, deleteAccount, getMyOrders, getSellingOrders, getMyListings, updateListing, deleteListing } from "./api"
 import { getSellerNotifications } from "./OrderTracker"
@@ -31,21 +32,27 @@ export default function Account({ user, onSignOut, onClose, onUserUpdate, onSell
   const [purchases, setPurchases] = useState([])
   const [listings, setListings] = useState([])
   const [payout, setPayout] = useState(null)
+  const [pendingReviews, setPendingReviews] = useState({ orders: [], tags: null })
+  const [reputation, setReputation] = useState(null)
+  const [rating, setRating] = useState(null) // the order currently being rated
   const [loading, setLoading] = useState(true)
   const [orderFilter, setOrderFilter] = useState("active")
   const scroller = useRef(null)
 
   const loadAll = useCallback(async () => {
-    const [grouped, legacy, mine, lst, pay] = await Promise.allSettled([
+    const [grouped, legacy, mine, lst, pay, pend, rep] = await Promise.allSettled([
       apiJson("/group-lifecycle/seller/orders"), getSellingOrders(), getMyOrders(), getMyListings(), apiJson("/payout-recipients/me/summary?role=seller"),
+      apiJson("/reviews/pending"), apiJson(`/reviews/seller/${user._id}`),
     ])
+    if (pend.status === "fulfilled") setPendingReviews(pend.value)
+    if (rep.status === "fulfilled") setReputation(rep.value)
     if (grouped.status === "fulfilled") setSeller(grouped.value.orders || [])
     if (legacy.status === "fulfilled" && Array.isArray(legacy.value)) setLegacySelling(legacy.value)
     if (mine.status === "fulfilled" && Array.isArray(mine.value)) setPurchases(mine.value)
     if (lst.status === "fulfilled" && Array.isArray(lst.value)) setListings(lst.value)
     if (pay.status === "fulfilled") setPayout(pay.value)
     setLoading(false)
-  }, [])
+  }, [user._id])
   useEffect(() => { const t = setTimeout(loadAll, 0); return () => clearTimeout(t) }, [loadAll])
   // Stay live: any notification (new order, rider accepted, delivery confirmed, payout sent) refreshes the numbers.
   useEffect(() => {
@@ -123,7 +130,7 @@ export default function Account({ user, onSignOut, onClose, onUserUpdate, onSell
 
       <div className="ac-scroll" ref={scroller}>
         <div className="ac-page" key={tab}>
-          {tab === "overview" && <Overview user={user} stats={stats} loading={loading} needsAction={needsAction} needsCode={needsCode} payout={payout} go={go} />}
+          {tab === "overview" && <Overview user={user} stats={stats} loading={loading} needsAction={needsAction} needsCode={needsCode} payout={payout} go={go} toRate={pendingReviews.orders} onRate={setRating} reputation={reputation} />}
 
           {tab === "selling" && <div className="ac-stack">
             <div className="ac-seg" role="tablist">{[["active", "Active"], ["done", "Paid out"], ["all", "All"]].map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={orderFilter === id} className={orderFilter === id ? "on" : ""} onClick={() => setOrderFilter(id)}>{label}</button>)}</div>
@@ -138,6 +145,7 @@ export default function Account({ user, onSignOut, onClose, onUserUpdate, onSell
               <div className="ac-thumb">{o.listing?.image ? <img src={o.listing.image} alt="" loading="lazy" /> : <AIcon name="package" size={22} />}</div>
               <div className="ac-order-title"><strong>{o.listing?.title || "Item"}</strong><span>from {o.seller?.name || "a seller"} · {new Date(o.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</span></div>
               <div className="ac-order-amount"><b>{cedi(o.amount)}</b><span className={`ac-chip ${st.tone}`}>{st.label}</span></div>
+              {pendingReviews.orders.find(x => x.orderId === String(o._id)) && <button type="button" className="ac-ratebtn" onClick={() => setRating(pendingReviews.orders.find(x => x.orderId === String(o._id)))}><AIcon name="star" size={16} stroke={2} />Rate this order</button>}
             </article> })}
           </div>}
 
@@ -152,6 +160,7 @@ export default function Account({ user, onSignOut, onClose, onUserUpdate, onSell
       </div>
     </main>
 
+    {rating && <ReviewSheet order={rating} tags={pendingReviews.tags} onClose={() => setRating(null)} onDone={() => { setRating(null); loadAll() }} />}
     <nav className="ac-tabbar" aria-label="Account navigation">
       {MOBILE.map(id => { const n = NAV.find(x => x.id === id); return <button key={id} type="button" className={tab === id ? "on" : ""} onClick={() => go(id)}><AIcon name={n.icon} size={21} /><span>{n.label}</span>{n.badge > 0 && <em>{n.badge > 9 ? "9+" : n.badge}</em>}</button> })}
       <button type="button" className={!MOBILE.includes(tab) ? "on" : ""} onClick={() => setMoreOpen(true)}><AIcon name="user" size={21} /><span>More</span></button>
@@ -164,7 +173,7 @@ export default function Account({ user, onSignOut, onClose, onUserUpdate, onSell
 }
 
 // ── Overview ──────────────────────────────────────────────────────────────────
-function Overview({ user, stats, loading, needsAction, needsCode, payout, go }) {
+function Overview({ user, stats, loading, needsAction, needsCode, payout, go, toRate = [], onRate, reputation }) {
   const kpis = [
     { label: "Paid out to you", value: stats.earned, icon: "wallet", tone: "green" },
     { label: "Held in escrow", value: stats.escrow, icon: "shield", tone: "gold" },
@@ -173,6 +182,7 @@ function Overview({ user, stats, loading, needsAction, needsCode, payout, go }) 
   const todo = [
     ...needsAction.map(o => ({ key: o.orderId, icon: "bike", title: `Choose delivery for ${o.itemTitle}`, sub: `${o.buyerName} is waiting · ${cedi(o.sellerAmount)}`, go: "selling" })),
     ...needsCode.map(o => ({ key: `c${o.orderId}`, icon: "key", title: `Enter the buyer’s code for ${o.itemTitle}`, sub: "Delivery is done, confirm it to get paid", go: "selling" })),
+    ...toRate.slice(0, 2).map(o => ({ key: `r${o.orderId}`, icon: "star", title: `Rate your delivery: ${o.itemTitle}`, sub: "Takes about 10 seconds", onClick: () => onRate(o) })),
     ...(payout && !payout.configured ? [{ key: "payout", icon: "wallet", title: "Add your payout account", sub: "So your money can be sent automatically", go: "payouts" }] : []),
   ]
   return <div className="ac-stack">
@@ -187,7 +197,14 @@ function Overview({ user, stats, loading, needsAction, needsCode, payout, go }) 
     <div className="ac-kpis">{kpis.map(k => <div key={k.label} className={`ac-kpi tone-${k.tone}`}><span className="ic"><AIcon name={k.icon} size={18} /></span><small>{k.label}</small><b><CountMoney value={k.value} short /></b></div>)}</div>
 
     {todo.length > 0 && <section className="ac-card ac-todo"><header className="ac-card-head"><div><h3>Needs your attention</h3><p>Quick wins that keep orders moving.</p></div></header>
-      {todo.slice(0, 5).map(t => <button key={t.key} type="button" onClick={() => go(t.go)}><span className="ic"><AIcon name={t.icon} size={19} /></span><span className="tx"><b>{t.title}</b><small>{t.sub}</small></span><AIcon name="chevron" size={18} /></button>)}
+      {todo.slice(0, 6).map(t => <button key={t.key} type="button" onClick={() => (t.onClick ? t.onClick() : go(t.go))}><span className="ic"><AIcon name={t.icon} size={19} /></span><span className="tx"><b>{t.title}</b><small>{t.sub}</small></span><AIcon name="chevron" size={18} /></button>)}
+    </section>}
+
+    {reputation && (reputation.count > 0 || reputation.reviews?.length > 0) && <section className="ac-card ac-rep">
+      <header className="ac-card-head"><div><h3>Your reputation</h3><p>What buyers say about you.</p></div>
+        {reputation.count > 0 && <span className="ac-chip gold"><AIcon name="star" size={13} stroke={1.8} /> {Number(reputation.average).toFixed(1)} · {reputation.count} {reputation.count === 1 ? "review" : "reviews"}</span>}</header>
+      <ul className="ac-reviews">{reputation.reviews.slice(0, 4).map((r, i) => <li key={i}><div className="top"><Stars value={r.rating} size={15} /><b>{r.reviewer}</b>{r.test && <span className="ac-chip amber">Test</span>}<time>{timeAgo(r.createdAt)}</time></div>
+        {r.comment && <p>{r.comment}</p>}{r.tags?.length > 0 && <div className="tags">{r.tags.map(t => <span key={t}>{t}</span>)}</div>}</li>)}</ul>
     </section>}
 
     <section className="ac-card"><header className="ac-card-head"><div><h3>Sales, last 14 days</h3><p>What you’ve earned from orders, day by day.</p></div><span className="ac-chip gold"><AIcon name="trend" size={13} /> {cediShort(stats.weekTotal)} this week</span></header>
