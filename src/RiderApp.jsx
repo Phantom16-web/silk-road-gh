@@ -44,6 +44,7 @@ export default function RiderApp({ rider: initialRider, onSignOut }) {
   const [actionError, setActionError]     = useState("")
   const [cancelConfirm, setCancelConfirm] = useState(false)
   const [clearConfirm, setClearConfirm]   = useState(false)
+  const [leaveConfirm, setLeaveConfirm]   = useState(false)
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
   const [deleteLoading, setDeleteLoading] = useState(false)
   const [isOnline, setIsOnline]           = useState(Boolean(rider.isOnline))
@@ -222,6 +223,23 @@ export default function RiderApp({ rider: initialRider, onSignOut }) {
     setActionLoading("")
   }
 
+  // Reached the buyer but cannot finish (expired code, unreachable buyer, a fault): leave without payment.
+  const handleLeave = async () => {
+    const id = activeDelivery?._id || activeDelivery?.id
+    if (!id) { setActionError("Delivery ID missing. Tap refresh."); return }
+    setActionLoading("leave"); setActionError("")
+    try {
+      await riderCall(`/group-lifecycle/deliveries/${id}/rider-leave`, "POST")
+      setLeaveConfirm(false); setActive(null); setOtpInput(""); setOtpError(""); setTab("jobs")
+      fireToast({ kind: "rider_left", title: "You left the delivery", message: "You weren’t paid for it. The seller has been told. You’re free to take another job." })
+      await fetchJobsAndActive()
+    } catch (err) {
+      setActionError(err.code === "NOT_GROUPED" ? "This older delivery can’t be left from here. Tap “Clear & accept new jobs” once it shows as completed or cancelled." : err.message || "Could not leave this delivery.")
+      setLeaveConfirm(false)
+    }
+    setActionLoading("")
+  }
+
   const handlePickedUp = async () => {
     const id = activeDelivery?._id || activeDelivery?.id
     if (!id) { setActionError("Delivery ID missing. Tap refresh."); return }
@@ -395,11 +413,16 @@ export default function RiderApp({ rider: initialRider, onSignOut }) {
             {activeDelivery.status === "picked_up" && <button type="button" className="rd-btn green" onClick={handleDelivered} disabled={actionLoading === "deliver"}>{actionLoading === "deliver" ? "Getting the code ready…" : <><AIcon name="check" size={20} />I’ve arrived · ask for the code</>}</button>}
 
             {activeDelivery.status === "delivered" && (<>
-              <div className="rd-otp-info"><AIcon name="shield" size={30} /><b>Ask the buyer for their code</b><span>They’ll see a 6-digit code on their order screen. Hand over the item first, then enter it below.</span></div>
+              <div className="rd-otp-info"><AIcon name="shield" size={30} /><b>Ask the buyer for their code</b><span>They’ll see a 6-digit code on their order screen. Hand over the item first, then enter it below. If it says the code expired, ask them to tap “Get my code” again.</span></div>
               <div><span className="rd-label">Buyer’s code</span>
                 <input className={`rd-otp ${otpError ? "bad" : ""}`} inputMode="numeric" autoComplete="one-time-code" placeholder="••••••" value={otpInput} maxLength={6} onChange={e => { setOtpInput(e.target.value.replace(/\D/g, "").slice(0, 6)); setOtpError("") }} aria-label="Buyer's 6-digit code" /></div>
               {otpError && <div role="alert" className="rd-err"><AIcon name="alert" size={17} /><span>{otpError}</span></div>}
               <button type="button" className="rd-btn primary" onClick={handleConfirmOTP} disabled={otpInput.length !== 6 || otpLoading}>{otpLoading ? "Verifying…" : "Confirm & complete delivery"}</button>
+              {!leaveConfirm
+                ? <button type="button" className="rd-btn quiet" onClick={() => setLeaveConfirm(true)}>Can’t finish this delivery? Leave</button>
+                : <div className="rd-confirm"><b>Leave without being paid?</b><span>Use this if the code won’t work and you can’t reach the buyer. You won’t be paid for this delivery. The seller is told so they can sort it out with the buyer, and you’re free to take another job.</span>
+                    <div className="row"><button type="button" className="rd-btn ghost" onClick={() => setLeaveConfirm(false)}>Stay</button>
+                      <button type="button" className="rd-btn danger" onClick={handleLeave} disabled={actionLoading === "leave"}>{actionLoading === "leave" ? "Leaving…" : "Yes, leave"}</button></div></div>}
             </>)}
 
             {activeDelivery.status === "completed" && (
