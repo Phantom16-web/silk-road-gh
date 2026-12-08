@@ -239,6 +239,15 @@ export function SellerOrderCard({ order, user, onChanged }) {
       {order.location && <a href={maps} target="_blank" rel="noopener noreferrer" className="ac-pillbtn"><AIcon name="pin" size={14} />{order.location.length > 26 ? order.location.slice(0, 26) + "…" : order.location}</a>}
     </div>
 
+    {(order.buyerNote || order.landmark) && <div className="ac-buyernote">
+      <span className="ic"><AIcon name="inbox" size={17} /></span>
+      <div>
+        <small>NOTE FROM {String(order.buyerName || "THE BUYER").toUpperCase()}</small>
+        {order.buyerNote && <p>{order.buyerNote}</p>}
+        {order.landmark && <span className="lm"><AIcon name="pin" size={13} />Landmark: {order.landmark}</span>}
+      </div>
+    </div>}
+
     {stage === "choose" && <div className="ac-choices">
       <h4>How will this reach {order.buyerName.split(" ")[0]}?</h4>
       <button type="button" className={`ac-choice ${mode === "self" ? "on" : ""}`} onClick={() => setMode(mode === "self" ? null : "self")}>
