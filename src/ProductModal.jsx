@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from "react"
 import "./ProductModal.css"
 import { AIcon } from "./AccountIcons"
+import { Stars } from "./ReviewSheet"
+
+const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000/api"
 
 const DAY = 24 * 3600 * 1000
 const DELIVERY = {
@@ -14,7 +17,16 @@ function ProductModal({ item, onClose, onCart, toUSD, isFav = false, onToggleFav
   const [expanded, setExpanded] = useState(false)
   const [added, setAdded] = useState(false)
   const [note, setNote] = useState("")
+  const [reviews, setReviews] = useState(null)
   const closeRef = useRef(null)
+  const sellerId = item?.seller?._id
+
+  useEffect(() => {
+    if (!sellerId) return undefined
+    let live = true
+    fetch(`${API_URL}/reviews/seller/${sellerId}`).then(r => r.ok ? r.json() : null).then(d => { if (live) setReviews(d) }).catch(() => {})
+    return () => { live = false }
+  }, [sellerId])
 
   useEffect(() => {
     if (!item) return undefined
@@ -35,7 +47,9 @@ function ProductModal({ item, onClose, onCart, toUSD, isFav = false, onToggleFav
   const delivery = Array.isArray(item.delivery) ? item.delivery : []
   const isRent = item.type === "rent"
   const price = Number(isRent ? item.dailyRate : item.price) || Number(item.price) || Number(item.dailyRate) || 0
-  const rating = Number(item.rating) || 0
+  const sellerStars = Number(item.seller?.sellerRating) || 0
+  const rating = sellerStars || Number(item.rating) || 0
+  const reviewCount = Number(item.seller?.sellerReviewCount) || 0
   const description = item.desc || item.description || "No description has been provided for this listing."
   const long = description.length > 220
   const isNew = item.createdAt && Date.now() - new Date(item.createdAt).getTime() < 7 * DAY
@@ -104,7 +118,7 @@ function ProductModal({ item, onClose, onCart, toUSD, isFav = false, onToggleFav
               <div className="pm-seller">
                 <span className="av" aria-hidden="true">{String(sellerName).charAt(0).toUpperCase()}</span>
                 <div><b>{sellerName}</b><small>{university ? <><AIcon name="graduation" size={13} />{university}</> : "Silk Road seller"}</small></div>
-                {rating > 0 && <span className="stars" aria-label={`Rated ${rating} out of 5`}><AIcon name="star" size={14} stroke={1.5} />{rating}</span>}
+                {rating > 0 && <span className="stars" aria-label={`Rated ${rating} out of 5`}><AIcon name="star" size={14} stroke={1.5} />{Number(rating).toFixed(1)}{reviewCount > 0 && <small>({reviewCount})</small>}</span>}
               </div>
 
               <div className="pm-card">
@@ -112,6 +126,17 @@ function ProductModal({ item, onClose, onCart, toUSD, isFav = false, onToggleFav
                 <p className={`pm-desc ${long && !expanded ? "clamp" : ""}`}>{description}</p>
                 {long && <button type="button" className="pm-more" onClick={() => setExpanded(e => !e)}>{expanded ? "Show less" : "Read more"}</button>}
               </div>
+
+              {sellerId && reviews && (
+                <div className="pm-card">
+                  <span className="pm-label">What buyers say</span>
+                  {reviews.reviews?.length ? (
+                    <ul className="pm-reviews">{reviews.reviews.slice(0, 3).map((r, i) => (
+                      <li key={i}><div className="top"><Stars value={r.rating} size={14} /><b>{r.reviewer}</b>{r.test && <em>Test</em>}</div>{r.comment && <p>{r.comment}</p>}</li>
+                    ))}</ul>
+                  ) : <p className="pm-desc" style={{ margin: 0 }}>No reviews yet. Buyers can rate this seller after their delivery.</p>}
+                </div>
+              )}
 
               {delivery.length > 0 && (
                 <div>
