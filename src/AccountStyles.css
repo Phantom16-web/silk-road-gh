@@ -230,3 +230,17 @@ textarea.ac-input{min-height:96px;resize:vertical}
 .ac-verify-body .who{display:grid;gap:6px;min-width:0;justify-items:start}.ac-verify-body .who b{font-size:19px;letter-spacing:-.01em}.ac-verify-body .who span{font-size:12.5px;color:var(--muted)}
 .ac-verify-actions{display:grid;gap:10px}.ac-verify-report{display:grid;gap:10px}.ac-verify-report label{font-size:11.5px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--dim)}
 @media(max-width:420px){.ac-verify-body .pic{width:92px;height:92px;border-radius:18px}}
+
+/* The buyer's optional note, shown to the seller */
+.ac-buyernote{display:flex;gap:12px;align-items:flex-start;padding:13px 15px;border-radius:18px;background:linear-gradient(150deg,#2a2113,#16130e);border:1px solid #4a3c22}
+.ac-buyernote .ic{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;flex-shrink:0;color:var(--gold);background:#1d1a14;border:1px solid #3b311d}
+.ac-buyernote small{display:block;font-size:10px;font-weight:800;letter-spacing:.16em;color:var(--gold);margin-bottom:5px}
+.ac-buyernote p{margin:0;font-size:14px;line-height:1.55;color:#eee6d3;white-space:pre-wrap;overflow-wrap:anywhere}
+.ac-buyernote .lm{display:inline-flex;align-items:center;gap:6px;margin-top:7px;font-size:12.5px;color:var(--muted)}.ac-buyernote .lm svg{color:var(--gold)}
+
+/* Purchases: rate button; reputation card */
+.ac-purchase{flex-wrap:wrap}.ac-ratebtn{grid-column:1/-1;display:inline-flex;align-items:center;justify-content:center;gap:8px;height:44px;min-height:0;border-radius:14px;border:0;cursor:pointer;font-weight:800;font-size:14px;color:#1a140e;background:linear-gradient(110deg,var(--gold-hi),var(--gold-lo));box-shadow:0 10px 24px #d7b98226}
+.ac-reviews{list-style:none;margin:0;padding:0;display:grid;gap:12px}.ac-reviews li{padding:13px 14px;border-radius:16px;background:#0f0e0c;border:1px solid var(--line)}
+.ac-reviews .top{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.ac-reviews .top b{font-size:13.5px}.ac-reviews .top time{margin-left:auto;font-size:11.5px;color:var(--dim)}
+.ac-reviews p{margin:8px 0 0;font-size:14px;line-height:1.55;color:#d6d0c4;overflow-wrap:anywhere}.ac-reviews .tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}.ac-reviews .tags span{padding:4px 10px;border-radius:999px;font-size:11.5px;color:var(--muted);background:#17140f;border:1px solid var(--line2)}
+.ac-rep .rv-stars span.on{color:var(--gold)}
