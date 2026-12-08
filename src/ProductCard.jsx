@@ -10,7 +10,9 @@ function ProductCard({ item, rate, onSelect, onAddToCart, isFav = false, onToggl
   const itemPrice = Number(item.price || item.dailyRate || 0)
   const itemImage = item.image || `https://picsum.photos/seed/${item.id || item._id || "listing"}/600/750`
   const usdPrice = itemPrice / (Number(rate) || 1)
-  const rating = Number(item.rating) > 0 ? Number(item.rating) : 0
+  const sellerStars = Number(item.seller?.sellerRating) || 0
+  const rating = sellerStars > 0 ? sellerStars : Number(item.rating) > 0 ? Number(item.rating) : 0
+  const reviewCount = Number(item.seller?.sellerReviewCount) || 0
   const isNew = item.createdAt && Date.now() - new Date(item.createdAt).getTime() < 7 * DAY
 
   return (
@@ -32,7 +34,7 @@ function ProductCard({ item, rate, onSelect, onAddToCart, isFav = false, onToggl
         <div className="meta">
           <span>{sellerName || "Seller"}</span>
           {university && <><i />{university}</>}
-          {rating > 0 && <><i /><span className="star"><AIcon name="star" size={11} stroke={1.5} />{rating}</span></>}
+          {rating > 0 && <><i /><span className="star"><AIcon name="star" size={11} stroke={1.5} />{Number(rating).toFixed(1)}{reviewCount > 0 && ` (${reviewCount})`}</span></>}
         </div>
         <div className="price"><b>₵{itemPrice.toLocaleString()}</b><span>≈ ${usdPrice.toFixed(2)}</span></div>
       </div>
