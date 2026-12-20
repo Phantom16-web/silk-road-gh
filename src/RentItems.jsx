@@ -44,7 +44,6 @@ export default function RentItems({ rate, initialListing = null }) {
     try { return JSON.parse(localStorage.getItem(scopedKey("sr_pending_rental_order")) || "null") }
     catch { return null }
   })
-  const [paymentMethod, setPaymentMethod] = useState("paystack")
   const [bookings, setBookings] = useState([])
   const [paymentReference, setPaymentReference] = useState("")
   const [evidenceUrl, setEvidenceUrl] = useState("")
@@ -236,7 +235,6 @@ export default function RentItems({ rate, initialListing = null }) {
           amount: price,
           contactInfo: contact.trim(),
           deliveryMethod: "pickup",
-          paymentMethod,
         }),
       })
       const pending = {
@@ -244,13 +242,13 @@ export default function RentItems({ rate, initialListing = null }) {
         amount: data.order?.amount ?? price,
         environment: data.environment,
         status: data.paymentStatus,
-        paymentMethod,
+        paymentMethod: data.order?.paymentMethod || "manual_momo",
         listingId: selected._id,
         reservationId,
         rentalDays: days,
       }
       savePendingOrder(pending)
-      setNotice(paymentMethod === "paystack"
+      setNotice(pending.paymentMethod === "paystack"
         ? "Rental order created successfully. Continue to Paystack to pay. Escrow remains unverified until the server confirms payment."
         : "Rental order created successfully. Submit your actual MoMo payment evidence for administrator review.")
     } catch (e) {
@@ -483,7 +481,6 @@ export default function RentItems({ rate, initialListing = null }) {
               <p className="rent-disclaimer">Final charges and platform commission are determined by the backend. No refundable deposit or damage penalty is collected automatically by this screen.</p>
               <label>Your contact number<input value={contact} onChange={e => setContact(e.target.value)} disabled={!!order} placeholder="Mobile number" /></label>
               <label className="rent-accountability"><input type="checkbox" checked={accept} onChange={e => setAccept(e.target.checked)} disabled={!!order} /><span>I accept responsibility for returning this item in its agreed condition. Damage claims may be investigated and, where justified and lawful, may be assessed up to 2× the rental amount. This is <b>not an automatic charge</b>. I may decline and cancel now.</span></label>
-              {!order && <label>Payment method<select value={paymentMethod} onChange={e => setPaymentMethod(e.target.value)}><option value="paystack">Paystack (automated)</option><option value="manual_momo">Manual Mobile Money (admin verified)</option></select></label>}
               {!order ? <button className="rent-btn gold rent-create" disabled={busy || !accept || availability !== true} onClick={createOrder}>{busy ? "Creating order…" : "Create rental order"}</button>
                 : <div className="rent-payment-box">
                   <span className="rent-overline">ORDER {order.id}</span><h3>Payment status: {statusLabel(order.status)}</h3><p>Environment: {order.environment} · Payable: {money(order.amount)}</p>
