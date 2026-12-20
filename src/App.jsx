@@ -26,32 +26,6 @@ import ProductModal from "./ProductModal"
 import AdvancedSearch from "./AdvancedSearch"
 import { useRoute, navigate, listingPath, goBackOrHome } from "./router"
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000/api"
-const ALL_LISTINGS = [
-  { id: 1,  title: "Calculus Textbook",       price: 380,  category: "Books",       seller: "Ahmad K.",  university: "KNUST",    rating: 4.8, condition: "Good",      desc: "8th edition, some highlights but all pages intact. Perfect for MTH 151.",                       delivery: ["Pickup", "Rider"],            section: "buy" },
-  { id: 2,  title: "MacBook Pro M2",           price: 8500, category: "Electronics", seller: "Priya S.",  university: "UG Legon", rating: 5.0, condition: "Excellent", desc: "Used for one semester only. Comes with original box and charger.",                            delivery: ["Pickup", "Rider", "Shipping"], section: "buy" },
-  { id: 3,  title: "University Hoodie",        price: 120,  category: "Clothing",    seller: "Tobias M.", university: "Ashesi",   rating: 4.5, condition: "Good",      desc: "Navy blue XL hoodie. Barely worn, washed once.",                                             delivery: ["Pickup", "Rider"],            section: "buy" },
-  { id: 4,  title: "Room Sublet",              price: 1800, category: "Housing",     seller: "Leila N.",  university: "UG Legon", rating: 4.9, condition: "N/A",       desc: "Single en-suite room, 10 min walk to campus. Bills included. June–August.",                  delivery: ["Pickup"],                     section: "buy" },
-  { id: 5,  title: "Python Tutoring",          price: 80,   category: "Services",    seller: "James O.",  university: "KNUST",    rating: 4.7, condition: "N/A",       desc: "1hr session. Covers data structures, algorithms, and ML basics. Zoom or campus.",           delivery: ["Pickup"],                     section: "buy" },
-  { id: 6,  title: "Organic Chemistry Book",   price: 420,  category: "Books",       seller: "Sara B.",   university: "UDS",      rating: 4.6, condition: "Fair",      desc: "McMurry 9th edition. Annotated throughout — actually helpful for exams.",                    delivery: ["Pickup", "Rider"],            section: "buy" },
-  { id: 7,  title: "Mini Fridge",              price: 550,  category: "Electronics", seller: "Chen W.",   university: "UCC",      rating: 4.4, condition: "Good",      desc: "3.2 cu ft, perfect dorm size. Works great. Moving out sale.",                                delivery: ["Pickup", "Rider"],            section: "buy" },
-  { id: 8,  title: "Meal Plan Credits",        price: 160,  category: "Food",        seller: "Maya R.",   university: "UG Legon", rating: 4.9, condition: "N/A",       desc: "200 meal plan points. Selling before they expire end of semester.",                         delivery: ["Pickup"],                     section: "buy" },
-  { id: 9,  title: "Trek Bicycle",             price: 1800, category: "Sports",      seller: "Elias T.",  university: "Ashesi",   rating: 5.0, condition: "Excellent", desc: "Trek FX3 campus commuter. Lock and front light included.",                                   delivery: ["Pickup", "Rider"],            section: "buy" },
-  { id: 10, title: "Oil Painting",             price: 480,  category: "Art",         seller: "Nour H.",   university: "KNUST",    rating: 4.8, condition: "N/A",       desc: "Original 18x24in abstract canvas, signed. Pickup only — fragile.",                         delivery: ["Pickup"],                     section: "buy" },
-  { id: 11, title: "Graphic Design Service",   price: 200,  category: "Services",    seller: "Fiona L.",  university: "Ashesi",   rating: 4.9, condition: "N/A",       desc: "Logos, flyers, social media kits. 48hr turnaround. 3 revisions included.",                  delivery: ["Pickup"],                     section: "buy" },
-  { id: 12, title: "Desk Lamp",                price: 95,   category: "Electronics", seller: "Omar A.",   university: "UG Legon", rating: 4.6, condition: "Good",      desc: "LED adjustable brightness, USB charging port on base.",                                     delivery: ["Pickup", "Rider"],            section: "buy" },
-  { id: 13, title: "Statistics Textbook",      price: 220,  category: "Books",       seller: "Kwame B.",  university: "UCC",      rating: 4.3, condition: "Fair",      desc: "Good notes inside, a few highlighted chapters. Solid for stats courses.",                    delivery: ["Pickup", "Rider"],            section: "buy" },
-  { id: 14, title: "Dorm Desk Chair",          price: 310,  category: "Furniture",   seller: "Ama S.",    university: "UG Legon", rating: 4.5, condition: "Good",      desc: "Ergonomic with lumbar support. Height adjustable. Minor scratch on base.",                  delivery: ["Pickup"],                     section: "buy" },
-  { id: 15, title: "Guitar",                   price: 750,  category: "Music",       seller: "Kofi T.",   university: "KNUST",    rating: 4.7, condition: "Good",      desc: "Acoustic guitar with case and spare strings. Great for beginners.",                        delivery: ["Pickup", "Rider"],            section: "buy" },
-  { id: 16, title: "Scientific Calculator",    price: 180,  category: "Electronics", seller: "Abena M.",  university: "GIJ",      rating: 4.8, condition: "Excellent", desc: "Casio fx-991EX. Barely used, all functions working perfectly.",                             delivery: ["Pickup", "Rider"],            section: "buy" },
-  { id: 17, title: "Physics Textbook",         price: 200,  category: "Books",       seller: "Kweku A.",  university: "UDS",      rating: 4.5, condition: "Good",      desc: "Halliday & Resnick 10th edition. Perfect for first year physics.",                         delivery: ["Pickup", "Rider"],            section: "buy" },
-  { id: 18, title: "Wireless Headphones",      price: 450,  category: "Electronics", seller: "Efua M.",   university: "Ashesi",   rating: 4.7, condition: "Excellent", desc: "Sony WH-1000XM4. Noise cancelling, 30hr battery. Barely used.",                            delivery: ["Pickup", "Rider", "Shipping"], section: "buy" },
-  { id: 19, title: "Yoga Mat",                 price: 80,   category: "Sports",      seller: "Adwoa B.",  university: "UG Legon", rating: 4.3, condition: "Good",      desc: "6mm thick, non-slip surface. Comes with carry strap.",                                      delivery: ["Pickup", "Rider"],            section: "buy" },
-  { id: 20, title: "Room Curtains",            price: 60,   category: "Furniture",   seller: "Kofi A.",   university: "KNUST",    rating: 4.2, condition: "Good",      desc: "Blackout curtains, 2 panels. Fits standard dorm windows.",                                  delivery: ["Pickup"],                     section: "buy" },
-  { id: 21, title: "Chemistry Lab Coat",       price: 45,   category: "Clothing",    seller: "Ama K.",    university: "UCC",      rating: 4.6, condition: "Excellent", desc: "Size M lab coat, never used. Required for CHEM labs.",                                      delivery: ["Pickup", "Rider"],            section: "buy" },
-  { id: 22, title: "Accounting Textbook",      price: 280,  category: "Books",       seller: "Yaw D.",    university: "UG Legon", rating: 4.4, condition: "Fair",      desc: "Financial Accounting 15th edition. Some annotations throughout.",                           delivery: ["Pickup", "Rider"],            section: "buy" },
-  { id: 23, title: "Electric Kettle",          price: 120,  category: "Electronics", seller: "Abena S.",  university: "KNUST",    rating: 4.8, condition: "Good",      desc: "1.5L capacity, auto shut-off. Perfect for dorm room.",                                      delivery: ["Pickup", "Rider"],            section: "buy" },
-  { id: 24, title: "Basketball",               price: 90,   category: "Sports",      seller: "Kwame T.",  university: "Ashesi",   rating: 4.5, condition: "Good",      desc: "Size 7 Spalding basketball. Good grip, minor scuff marks.",                                 delivery: ["Pickup"],                     section: "buy" },
-]
 const SECTION_LABEL = { buy: "🛒 Buy Products", rent: "📦 Rent Items", service: "🛠️ Request Service" }
 const SECTION_COLOR = { buy: "#c8a97e", rent: "#93c5fd", service: "#6ee7b7" }
 const PAGE_SIZE = 16
@@ -308,81 +282,101 @@ function App() {
   const [listingsPage, setListingsPage]       = useState(1)
   const [hasMoreListings, setHasMoreListings] = useState(true)
   const [loadingMore, setLoadingMore]         = useState(false)
-  const [visibleCount, setVisibleCount]       = useState(PAGE_SIZE)
+  const [listingError, setListingError]       = useState("")
   const [dbSearchResults, setDbSearchResults] = useState([])
   const [searchLoading, setSearchLoading]     = useState(false)
   const searchDebounceRef     = useRef(null)
   const bottomReachedTimerRef = useRef(null)
   const isAtBottomRef         = useRef(false)
   const searchRef             = useRef(null)
-  const usingDb         = dbListings.length > 0
-  const displayListings = usingDb ? dbListings : ALL_LISTINGS.slice(0, visibleCount)
-  const hasMore         = usingDb ? hasMoreListings : visibleCount < ALL_LISTINGS.length
+  const displayListings = dbListings
+  const hasMore = hasMoreListings
   const fetchListings = async (page = 1, reset = false) => {
-    if (page === 1) setListingsLoading(true)
-    else setLoadingMore(true)
+    const isFirstPage = page === 1 || reset
+    if (isFirstPage) {
+      setListingsLoading(true)
+      setListingError("")
+    } else {
+      setLoadingMore(true)
+      setListingError("")
+    }
+
     try {
       const data = await getListings({
         type: "product",
         page,
         limit: PAGE_SIZE
       })
-      if (Array.isArray(data) && data.length > 0) {
-        if (reset || page === 1) setDbListings(data)
-        else setDbListings(prev => [...prev, ...data])
-        setHasMoreListings(data.length === PAGE_SIZE)
-        setListingsPage(page)
-      } else if (Array.isArray(data) && data.length === 0 && page === 1) {
+
+      if (!Array.isArray(data)) {
+        throw new Error("The marketplace returned an unexpected response. Please try again.")
+      }
+
+      if (isFirstPage) {
+        setDbListings(data)
+      } else {
+        setDbListings(prev => {
+          const seen = new Set(prev.map(item => String(item._id || item.id)))
+          const additions = data.filter(item => {
+            const id = item?._id || item?.id
+            if (!id) return true
+            const key = String(id)
+            if (seen.has(key)) return false
+            seen.add(key)
+            return true
+          })
+          return [...prev, ...additions]
+        })
+      }
+
+      setHasMoreListings(data.length === PAGE_SIZE)
+      setListingsPage(page)
+    } catch (error) {
+      const message = error?.response?.data?.message || error?.message || "We couldn't load marketplace listings. Check your connection and try again."
+      setListingError(message)
+      if (isFirstPage) {
         setDbListings([])
         setHasMoreListings(false)
+        setListingsPage(1)
+      } else {
+        // Keep already loaded listings visible; stop automatic pagination until retry.
+        setHasMoreListings(false)
       }
-    } catch {}
-    setListingsLoading(false)
-    setLoadingMore(false)
+    } finally {
+      setListingsLoading(false)
+      setLoadingMore(false)
+    }
   }
+
   useEffect(() => {
     if (activePage === "buy") fetchListings(1, true)
-    setVisibleCount(PAGE_SIZE)
   }, [activePage])
+
   useEffect(() => {
     const handleScroll = () => {
       const atBottom =
         window.scrollY + window.innerHeight >=
         document.documentElement.scrollHeight - 10
-      if (atBottom && hasMore && !loadingMore && activePage === "buy") {
+
+      if (atBottom && hasMore && !loadingMore && !listingsLoading && activePage === "buy") {
         if (!isAtBottomRef.current) {
           isAtBottomRef.current = true
           bottomReachedTimerRef.current = setTimeout(() => {
-            if (isAtBottomRef.current) {
-              if (usingDb) {
-                fetchListings(listingsPage + 1)
-              } else {
-                setLoadingMore(true)
-                setTimeout(() => {
-                  setVisibleCount(c =>
-                    Math.min(c + PAGE_SIZE, ALL_LISTINGS.length)
-                  )
-                  setLoadingMore(false)
-                }, 600)
-              }
-            }
-          }, 1000)
+            if (isAtBottomRef.current) fetchListings(listingsPage + 1)
+          }, 700)
         }
       } else {
         isAtBottomRef.current = false
-        if (bottomReachedTimerRef.current) {
-          clearTimeout(bottomReachedTimerRef.current)
-        }
+        if (bottomReachedTimerRef.current) clearTimeout(bottomReachedTimerRef.current)
       }
     }
+
     window.addEventListener("scroll", handleScroll, { passive: true })
     return () => {
       window.removeEventListener("scroll", handleScroll)
-      if (bottomReachedTimerRef.current) {
-        clearTimeout(bottomReachedTimerRef.current)
-      }
+      if (bottomReachedTimerRef.current) clearTimeout(bottomReachedTimerRef.current)
     }
-  }, [hasMore, loadingMore, activePage, usingDb, listingsPage])
+  }, [hasMore, loadingMore, listingsLoading, activePage, listingsPage])
   useEffect(() => {
     if (!searchQuery.trim()) { setDbSearchResults([]); setSearchLoading(false); return }
     const ctrl = new AbortController()
@@ -801,9 +795,27 @@ function App() {
                     />
                   ))}
             </div>
-            {!listingsLoading && shownListings.length === 0 && <div className="sr-more">No listings in “{activeCategory}” yet. <button type="button" className="sr-flink" style={{ color: "var(--sr-gold)", fontWeight: 700 }} onClick={() => setActiveCategory("All")}>Show everything</button></div>}
+            {!listingsLoading && listingError && (
+              <div className="sr-more" role="alert">
+                <p>{listingError}</p>
+                <button type="button" className="sr-flink" style={{ color: "var(--sr-gold)", fontWeight: 700 }} onClick={() => fetchListings(1, true)}>Try again</button>
+              </div>
+            )}
+            {!listingsLoading && !listingError && shownListings.length === 0 && (
+              <div className="sr-more">
+                {displayListings.length === 0
+                  ? "There are no products listed yet. Be among the first to list an item."
+                  : `No listings in “${activeCategory}” yet.`}
+                {activeCategory !== "All" && displayListings.length > 0 && (
+                  <> <button type="button" className="sr-flink" style={{ color: "var(--sr-gold)", fontWeight: 700 }} onClick={() => setActiveCategory("All")}>Show everything</button></>
+                )}
+                {displayListings.length === 0 && (
+                  <> <button type="button" className="sr-flink" style={{ color: "var(--sr-gold)", fontWeight: 700 }} onClick={() => setShowSell(true)}>List an item</button></>
+                )}
+              </div>
+            )}
             {loadingMore && <div className="sr-more">Loading more listings...</div>}
-            {!hasMore && displayListings.length > PAGE_SIZE && <div className="sr-more">You’ve seen all listings</div>}
+            {!listingsLoading && !listingError && !hasMore && displayListings.length > PAGE_SIZE && <div className="sr-more">You’ve seen all listings</div>}
           </div>
         )}
         {activePage === "rent" && <RentItems key={`rent-${pageEpoch}`} rate={rate} initialListing={selectedSearchListing?.type === "rent" ? selectedSearchListing : null} />}
