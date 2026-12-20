@@ -1,5 +1,6 @@
 import { scopedKey } from "./sessionGuard"
 import { useEffect, useMemo, useState } from "react"
+import { createPortal } from "react-dom"
 import { getListings } from "./api"
 import "./RentItems.css"
 
@@ -60,7 +61,7 @@ export default function RentItems({ rate, initialListing = null }) {
     if (!initialListing?._id) return
     setTab("browse")
     setSelected(initialListing)
-    setOrder(null)
+    setOrder(current => current?.listingId === initialListing._id ? current : null)
     setAvailability(null)
   }, [initialListing?._id])
 
@@ -439,7 +440,7 @@ export default function RentItems({ rate, initialListing = null }) {
           </div>}
       </>}
 
-      {selected && <div
+      {selected && createPortal(<div
         className="rent-modal-backdrop"
         role="presentation"
         onMouseDown={event => {
@@ -504,7 +505,7 @@ export default function RentItems({ rate, initialListing = null }) {
           </div>
         </div>
       </section>
-      </div>}
+      </div>, document.body)}
 
       {tab === "mine" && <section className="rent-my">
         {!authenticated ? <div className="rent-empty"><h3>Sign in to see your rentals</h3><p>Your active and past rental bookings will appear here.</p></div> : <>
