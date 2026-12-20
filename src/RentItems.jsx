@@ -18,7 +18,12 @@ async function api(path, options = {}) {
     },
   })
   const data = await response.json().catch(() => ({}))
-  if (!response.ok) throw new Error(data.message || `Request failed (${response.status}).`)
+  if (!response.ok) {
+    const error = new Error(data.message || `Request failed (${response.status}).`)
+    error.status = response.status
+    error.code = data.code || null
+    throw error
+  }
   return data
 }
 
@@ -31,6 +36,7 @@ export default function RentItems({ rate, initialListing = null }) {
   const [selected, setSelected] = useState(null)
   const [days, setDays] = useState(1)
   const [availability, setAvailability] = useState(null)
+  const [availabilityState, setAvailabilityState] = useState("checking")
   const [contact, setContact] = useState("")
   const [accept, setAccept] = useState(false)
   const [order, setOrder] = useState(() => {
@@ -63,10 +69,7 @@ export default function RentItems({ rate, initialListing = null }) {
     const previousOverflow = document.body.style.overflow
     document.body.style.overflow = "hidden"
     const closeOnEscape = event => {
-      if (event.key === "Escape") {
-        setSelected(null)
-        setOrder(null)
-      }
+      if (event.key === "Escape") setSelected(null)
     }
     window.addEventListener("keydown", closeOnEscape)
     return () => {
@@ -78,10 +81,38 @@ export default function RentItems({ rate, initialListing = null }) {
   useEffect(() => {
     let active = true
     setAvailability(null)
+    setAvailabilityState("checking")
     if (selected?._id) {
       api(`/rentals/availability/${encodeURIComponent(selected._id)}`)
-        .then(data => { if (active) setAvailability(data.available) })
-        .catch(() => { if (active) setAvailability(null) })
+        .then(async data => {
+          if (!active) return
+          setAvailabilityState(data.state || (data.available ? "available" : "unavailable"))
+          if (data.available) { setAvailability(true); return }
+          // A renter may resume their own unexpired reservation; it must not
+          // be presented as a completed rental or block their own retry.
+          if (localStorage.getItem("silkroad_token")) {
+            const current = await api(`/rentals/reservation/${encodeURIComponent(selected._id)}/current`)
+            if (!active) return
+            if (current.exists && current.state === "reserved") {
+              setAvailability(true)
+              setAvailabilityState("reserved_by_you")
+            } else if (current.exists && ["payment_pending", "paid"].includes(current.state)) {
+              restoreOrderFromReservation(current)
+              setAvailability(false)
+            } else {
+              setAvailability(false)
+            }
+          } else {
+            setAvailability(false)
+          }
+        })
+        .catch(e => {
+          if (active) {
+            setAvailability(null)
+            setAvailabilityState("unknown")
+            setError(e.message || "Could not verify rental availability. Please retry.")
+          }
+        })
     }
     return () => { active = false }
   }, [selected?._id])
@@ -121,6 +152,32 @@ export default function RentItems({ rate, initialListing = null }) {
 
   function resetMessage() { setError(""); setNotice("") }
 
+  function savePendingOrder(pending) {
+    setOrder(pending)
+    localStorage.setItem(scopedKey("sr_pending_rental_order"), JSON.stringify(pending))
+  }
+
+  function restoreOrderFromReservation(data) {
+    if (!data?.order?.orderId) return false
+    if (data.order.cancelled) {
+      throw new Error("We found an earlier rental order that was cancelled. Its reservation needs backend reconciliation before another order can be created. Contact support; do not pay again.")
+    }
+    if (Number.isFinite(Number(data.order.rentalDays)) && Number(data.order.rentalDays) > 0) setDays(Number(data.order.rentalDays))
+    const pending = {
+      id: data.order.orderId,
+      amount: data.order.amount,
+      environment: data.order.environment,
+      status: data.order.paymentStatus,
+      paymentMethod: data.order.paymentMethod,
+      listingId: data.order.listingId,
+      reservationId: data.reservationId,
+      rentalDays: data.order.rentalDays,
+    }
+    savePendingOrder(pending)
+    setNotice("We found your existing rental order and restored it. Do not create or pay for a second order.")
+    return true
+  }
+
   async function createOrder() {
     resetMessage()
     if (!authenticated) { setError("Sign in to your Silk Road account before renting an item."); return }
@@ -131,17 +188,48 @@ export default function RentItems({ rate, initialListing = null }) {
     if (!accept) { setError("You must accept the accountability terms, or cancel the booking."); return }
     setBusy(true)
     try {
-      const availabilityCheck = await api(`/rentals/availability/${encodeURIComponent(selected._id)}`)
-      if (!availabilityCheck.available) throw new Error("This item is currently rented. Do not pay for it.")
-      const reserved = await api("/rentals/reserve", {
-        method: "POST",
-        body: JSON.stringify({ listingId: selected._id }),
-      })
+      // Recover an earlier attempt first. A lost browser response must never
+      // turn an existing payment-linked reservation into a fake "rented" error.
+      const current = await api(`/rentals/reservation/${encodeURIComponent(selected._id)}/current`)
+      if (current.exists) {
+        if (["payment_pending", "paid"].includes(current.state) && restoreOrderFromReservation(current)) return
+        if (current.state === "payment_pending" || current.state === "paid") {
+          throw new Error("An earlier rental reservation is linked to an order that could not be retrieved. Do not create another order or make another payment. Contact Silk Road support.")
+        }
+        if (current.state === "reconciliation_required") {
+          throw new Error("An earlier payment attempt for this item needs verification by Silk Road support. Do not create another order or make another payment.")
+        }
+        if (current.state === "activated") {
+          throw new Error("This item has an active rental. It cannot be rented again until the owner confirms its return.")
+        }
+        if (current.state === "reserved") {
+          setNotice("Your earlier reservation is still active. Resuming checkout with that reservation.")
+        }
+      }
+
+      let reservationId = current.exists ? current.reservationId : null
+      if (!reservationId) {
+        const availabilityCheck = await api(`/rentals/availability/${encodeURIComponent(selected._id)}`)
+        if (!availabilityCheck.available) {
+          const explanation = availabilityCheck.state === "rented"
+            ? "This item is currently rented and has not been returned."
+            : availabilityCheck.state === "payment_pending"
+              ? "This item has a pending rental checkout. Its status must be resolved before another order can be created."
+              : "This item is temporarily reserved by another renter. Please try again later."
+          throw new Error(explanation)
+        }
+        const reserved = await api("/rentals/reserve", {
+          method: "POST",
+          body: JSON.stringify({ listingId: selected._id }),
+        })
+        reservationId = reserved.reservationId
+      }
+
       const data = await api("/orders", {
         method: "POST",
         body: JSON.stringify({
           listingId: selected._id,
-          reservationId: reserved.reservationId,
+          reservationId,
           type: "rent",
           rentalDays: days,
           amount: price,
@@ -157,19 +245,22 @@ export default function RentItems({ rate, initialListing = null }) {
         status: data.paymentStatus,
         paymentMethod,
         listingId: selected._id,
+        reservationId,
+        rentalDays: days,
       }
-      setOrder(pending)
-      localStorage.setItem(scopedKey("sr_pending_rental_order"), JSON.stringify(pending))
+      savePendingOrder(pending)
       setNotice(paymentMethod === "paystack"
-        ? "Order created. Continue to Paystack to pay. Escrow remains unverified until the server confirms payment."
-        : "Order created. Submit your actual MoMo payment evidence for administrator review.")
-    } catch (e) { setError(e.message) }
-    finally { setBusy(false) }
+        ? "Rental order created successfully. Continue to Paystack to pay. Escrow remains unverified until the server confirms payment."
+        : "Rental order created successfully. Submit your actual MoMo payment evidence for administrator review.")
+    } catch (e) {
+      setError(e.message || "Rental creation failed. No further attempt should be made until this message is reviewed.")
+    } finally { setBusy(false) }
   }
 
   async function startPaystack() {
     resetMessage()
     if (!order?.id || order.paymentMethod !== "paystack") return
+    if (["escrow_held", "released", "release_pending"].includes(order.status)) { setError("Payment is already recorded for this order. Do not pay again; proceed only with the verified rental activation step."); return }
     if (order.paymentId) { setError("A Paystack payment attempt already exists. Verify it or contact support before retrying."); return }
     if (order.environment !== "live") {
       setError("Live Paystack checkout is disabled in testing. The Owner can simulate payment separately; no real money will be collected.")
@@ -202,6 +293,7 @@ export default function RentItems({ rate, initialListing = null }) {
 
   async function submitEvidence() {
     resetMessage()
+    if (["escrow_held", "released", "release_pending"].includes(order?.status)) { setError("Payment is already recorded for this order. Do not submit another payment."); return }
     if (!order?.id || !paymentReference.trim()) { setError("Enter your actual Mobile Money transaction reference."); return }
     if (order.environment !== "live") { setError("Testing orders cannot submit real MoMo payments. Use the Owner's testing payment workflow."); return }
     setBusy(true)
@@ -250,10 +342,14 @@ export default function RentItems({ rate, initialListing = null }) {
 
   function open(item) {
     setAvailability(null)
+    setAvailabilityState("checking")
     setSelected(item)
-    setOrder(null)
-    localStorage.removeItem(scopedKey("sr_pending_rental_order"))
-    setDays(1)
+    try {
+      const saved = JSON.parse(localStorage.getItem(scopedKey("sr_pending_rental_order")) || "null")
+      const matchingOrder = saved?.listingId === item._id ? saved : null
+      setOrder(matchingOrder)
+      setDays(Number(matchingOrder?.rentalDays) > 0 ? Number(matchingOrder.rentalDays) : 1)
+    } catch { setOrder(null); setDays(1) }
     setAccept(false)
     setContact("")
     resetMessage()
@@ -296,7 +392,7 @@ export default function RentItems({ rate, initialListing = null }) {
       {order && !selected && (
         <section className="rent-order-resume">
           <div><span className="rent-overline">PENDING RENTAL ORDER</span><h3>Order {order.id}</h3><p>{order.paymentMethod} · {money(order.amount)}</p></div>
-          {order.paymentMethod === "paystack" && <>
+          {order.status === "escrow_held" ? <p className="rent-payment-verified">Payment verified and held in escrow. Do not pay again.</p> : order.paymentMethod === "paystack" && <>
             <button className="rent-btn gold" disabled={busy || !!order.paymentId || order.environment !== "live"} onClick={startPaystack}>Continue to Paystack</button>
             {order.paymentId && <button className="rent-btn dark" disabled={busy} onClick={verifyPaystack}>Verify payment</button>}
           </>}
@@ -349,14 +445,17 @@ export default function RentItems({ rate, initialListing = null }) {
         onMouseDown={event => {
           if (event.target === event.currentTarget) {
             setSelected(null)
-            setOrder(null)
           }
         }}
       >
       <section className="rent-detail" role="dialog" aria-modal="true" aria-labelledby="rent-detail-title">
+        {(error || notice) && <div className="rent-modal-messages" aria-live="polite">
+          {error && <div className="rent-alert error" role="alert">{error}</div>}
+          {notice && <div className="rent-alert success" role="status">{notice}</div>}
+        </div>}
         <div className="rent-detail-toolbar">
-          <button className="rent-back" type="button" onClick={() => { setSelected(null); setOrder(null) }}>← Back to rentals</button>
-          <button className="rent-modal-close" type="button" aria-label="Close listing details" onClick={() => { setSelected(null); setOrder(null) }}>×</button>
+          <button className="rent-back" type="button" onClick={() => setSelected(null)}>← Back to rentals</button>
+          <button className="rent-modal-close" type="button" aria-label="Close listing details" onClick={() => setSelected(null)}>×</button>
         </div>
         <div className="rent-detail-layout">
           <div className="rent-detail-image">
@@ -366,7 +465,12 @@ export default function RentItems({ rate, initialListing = null }) {
             <span className="rent-overline">{selected.category || "CAMPUS RENTAL"}</span>
             <h2 id="rent-detail-title">{selected.title}</h2>
             <div className={`rent-availability ${availability === true ? "available" : availability === false ? "unavailable" : ""}`}>
-              <i />{availability === false ? "Currently unavailable — do not create or pay for an order." : availability === true ? "Currently available. Availability is not reserved until the paid rental is activated." : "Checking availability. Do not pay until confirmed."}
+              <i />{availability === true ? (availabilityState === "reserved_by_you" ? "Your temporary reservation is active. You can safely resume checkout." : "Currently available. Availability is not reserved until the paid rental is activated.")
+                : availabilityState === "rented" ? "Currently rented. The item must be returned before another rental can begin."
+                  : availabilityState === "payment_pending" ? "A rental checkout is already pending for this item. Do not start another payment."
+                    : availabilityState === "reconciliation_required" ? "A previous payment needs support verification before this item can be rented again."
+                      : availabilityState === "reserved" ? "Temporarily reserved by another renter. Try again later."
+                        : availability === false ? "Currently unavailable. Do not create or pay for another order." : "Checking availability. Do not pay until confirmed."}
             </div>
             <p className="rent-description">{selected.description || selected.desc || "Review the item's condition with the owner before collection."}</p>
             <div className="rent-detail-rate"><strong>{money(selected.dailyRate)}</strong><span> / day</span></div>
@@ -382,7 +486,8 @@ export default function RentItems({ rate, initialListing = null }) {
               {!order ? <button className="rent-btn gold rent-create" disabled={busy || !accept || availability !== true} onClick={createOrder}>{busy ? "Creating order…" : "Create rental order"}</button>
                 : <div className="rent-payment-box">
                   <span className="rent-overline">ORDER {order.id}</span><h3>Payment status: {statusLabel(order.status)}</h3><p>Environment: {order.environment} · Payable: {money(order.amount)}</p>
-                  {order.paymentMethod === "paystack" ? <div className="rent-payment-actions">
+                  {order.status === "escrow_held" ? <p className="rent-payment-verified">Payment verified and held in escrow. Do not make another payment. You may now activate the rental after confirming the accountability terms.</p>
+                    : order.paymentMethod === "paystack" ? <div className="rent-payment-actions">
                     <button className="rent-btn gold" disabled={busy || !!order.paymentId || order.environment !== "live"} onClick={startPaystack}>Pay securely with Paystack</button>
                     {order.paymentId && <button className="rent-btn dark" disabled={busy} onClick={verifyPaystack}>Verify Paystack payment</button>}
                     <p>Returning from Paystack is not proof of payment. The backend verifies the provider transaction. Never start a second payment if one is pending.</p>
