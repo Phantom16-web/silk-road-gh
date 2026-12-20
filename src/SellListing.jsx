@@ -228,6 +228,14 @@ function ImageEditor({ originalPreview, editedPreview, settings, onSettingsChang
 export default function SellListing({ user, onRequestAuth, onClose }) {
   const [listingType, setListingType] = useState(null)
   const [step, setStep] = useState(0)
+  // Keep the authenticated identity locally as well as in the parent. This
+  // prevents the publish action from disappearing during the auth state handoff.
+  const [authUser, setAuthUser] = useState(user || null)
+  const isAuthenticated = Boolean(user || authUser)
+
+  useEffect(() => {
+    if (user) setAuthUser(user)
+  }, [user])
 
   const [form, setForm] = useState({
     photo: null,
@@ -470,11 +478,12 @@ export default function SellListing({ user, onRequestAuth, onClose }) {
   }
 
   const handlePublish = async () => {
-    if (!user) {
+    if (!isAuthenticated) {
       // Registration is only an authentication step, not publication.
-      // After authentication, return to the completed preview and require
-      // the seller to press Publish Listing again.
-      onRequestAuth(() => {
+      // The callback receives the newly authenticated user so this wizard can
+      // immediately expose the publish action without relying on parent render timing.
+      onRequestAuth(authenticatedUser => {
+        if (authenticatedUser) setAuthUser(authenticatedUser)
         setPublishError("")
         setStep(2)
       })
@@ -1800,9 +1809,9 @@ export default function SellListing({ user, onRequestAuth, onClose }) {
               >
                 {publishing
                   ? "⏳ Preparing & Publishing..."
-                  : user
-                    ? "Publish listing"
-                    : "Create account to continue"}
+                  : isAuthenticated
+                    ? "Publish Listing"
+                    : "Create Account & Continue"}
               </button>
             </div>
           </div>
