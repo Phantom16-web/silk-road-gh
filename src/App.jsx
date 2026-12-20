@@ -878,6 +878,7 @@ function App() {
         </div>
       )}
       {showAuth && (
+        <div style={{ position: "fixed", inset: 0, zIndex: 1200, isolation: "isolate" }}>
         <Auth
           onAuth={userData => {
             setUser(userData)
@@ -893,6 +894,7 @@ function App() {
             setAuthCallback(null)
           }}
         />
+        </div>
       )}
       {showAccount && user && (
         <Account
@@ -914,9 +916,7 @@ function App() {
         <SellListing
           user={user}
           onRequestAuth={cb => {
-            // Keep SellListing mounted underneath Auth. Its form state includes
-            // the selected File object and image-editor settings, so unmounting
-            // it here would destroy the seller's work before registration.
+            // Keep the wizard mounted so the listing and selected photo survive sign-up.
             setAuthCallback(() => cb)
             setShowAuth(true)
           }}
