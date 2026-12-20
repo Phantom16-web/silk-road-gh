@@ -79,10 +79,9 @@ export function connectSellerSocket(sellerId) {
       sale_completed: "silkroad_sale_completed",
       delivery_completed: "silkroad_delivery_update",
       delivery_cancelled_by_rider: "silkroad_delivery_update",
-      delivery_otp: "silkroad_delivery_otp", // the code itself, for the order tracker
+      delivery_otp: "silkroad_delivery_otp",
     }
     Object.entries(events).forEach(([event, custom]) => socket.on(event, data => window.dispatchEvent(new CustomEvent(custom, { detail: data }))))
-    // Every saved notification arrives as one generic "notification" event: it feeds the bell and shows a toast.
     socket.on("notification", data => {
       window.dispatchEvent(new CustomEvent("silkroad_notification", { detail: data }))
       fireToast({ kind: data?.type, title: data?.title || kindOf(data?.type).title, message: data?.message || "Your order status has changed.", persistent: ["delivery_at_door", "delivery_otp_ready", "payout_needs_account"].includes(data?.type) })
@@ -149,14 +148,17 @@ export default function OrderTracker({ onClose, onOpenOrder }) {
   useEffect(() => {
     if (!order || order.deliveryMethod !== "rider" || completed) return
     const poll = async () => {
+      const token = localStorage.getItem("silkroad_token")
+      if (!token) return
       try {
-        const r = await fetch(`${API_URL}/deliveries/otp-for-order/${encodeURIComponent(order.id)}`)
+        const headers = authHeaders()
+        const r = await fetch(`${API_URL}/deliveries/otp-for-order/${encodeURIComponent(order.id)}`, { headers })
         if (r.ok) { const d = await r.json(); if (d?.otp) setDeliveryOtp(d) }
         if (deliveryOtp?.deliveryId) {
-          const statusRes = await fetch(`${API_URL}/deliveries/${deliveryOtp.deliveryId}`)
+          const statusRes = await fetch(`${API_URL}/deliveries/${encodeURIComponent(deliveryOtp.deliveryId)}`, { headers })
           if (statusRes.ok && (await statusRes.json())?.status === "completed") { setCompleted(true); updateOrder(order.id, { delivered: true, status: "Completed" }) }
         }
-      } catch {}
+      } catch (err) { console.warn("Delivery OTP/status polling failed", err) }
     }
     poll(); pollRef.current = setInterval(poll, 5000)
     return () => clearInterval(pollRef.current)
