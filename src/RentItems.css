@@ -188,3 +188,84 @@
   .rent-grid { grid-template-columns:1fr; }
   .rent-card-photo { height:210px; }
 }
+
+
+/* Listing details modal: opens immediately over the rental collection. */
+.rent-modal-backdrop {
+  position:fixed;
+  inset:0;
+  z-index:10000;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding:24px;
+  box-sizing:border-box;
+  overflow-y:auto;
+  background:rgba(10,9,7,.76);
+  backdrop-filter:blur(8px);
+  -webkit-backdrop-filter:blur(8px);
+}
+.rent-detail {
+  position:relative;
+  width:min(1120px,100%);
+  max-height:calc(100vh - 48px);
+  max-height:calc(100dvh - 48px);
+  box-sizing:border-box;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  margin:0;
+  border:1px solid #d8c69e;
+  box-shadow:0 28px 90px rgba(0,0,0,.38);
+  scrollbar-width:thin;
+  scrollbar-color:#c7a45e #f4f0e8;
+}
+.rent-detail-toolbar {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:14px;
+  margin-bottom:15px;
+}
+.rent-detail-toolbar .rent-back { margin:0; }
+.rent-modal-close {
+  flex:none;
+  display:grid;
+  place-items:center;
+  width:38px;
+  height:38px;
+  border:1px solid #e4ded3;
+  border-radius:50%;
+  color:#332d22;
+  background:#faf8f3;
+  font-size:26px;
+  line-height:1;
+  cursor:pointer;
+  transition:background .18s,border-color .18s,transform .18s;
+}
+.rent-modal-close:hover {
+  transform:rotate(90deg);
+  border-color:#c99a3d;
+  background:#f4ead4;
+}
+.rent-modal-close:focus-visible,.rent-back:focus-visible {
+  outline:2px solid #c99a3d;
+  outline-offset:3px;
+}
+@media(max-width:600px) {
+  .rent-modal-backdrop {
+    align-items:flex-start;
+    padding:8px;
+  }
+  .rent-detail {
+    width:100%;
+    max-height:calc(100vh - 16px);
+    max-height:calc(100dvh - 16px);
+    padding:13px;
+    border-radius:13px;
+  }
+  .rent-detail-layout { gap:16px; }
+  .rent-detail-image,.rent-detail-image img {
+    min-height:220px;
+    max-height:290px;
+  }
+}
