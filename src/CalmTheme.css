@@ -245,3 +245,224 @@ body { color: #171717 !important; }
 @media (prefers-reduced-motion: reduce) {
   .sr-hero .orb, .sr-me, .sr-welcome .pulse, .sr-rate .live i { animation: none !important; }
 }
+
+
+/* ─────────────────────────────────────────────────────────────
+   Rent Items — dedicated black / gold / ivory marketplace skin.
+   Scoped to the existing RentItems component without changing
+   its API calls, payment logic, or rental lifecycle handlers.
+   ───────────────────────────────────────────────────────────── */
+main[style*="max-width: 1120px"] {
+  max-width: 1380px !important;
+  padding: 28px clamp(16px, 4vw, 48px) 100px !important;
+  color: #201f1c !important;
+  background: #f5f2ec !important;
+  box-sizing: border-box !important;
+}
+main[style*="max-width: 1120px"] > header {
+  position: relative !important;
+  overflow: hidden !important;
+  margin: 0 0 24px !important;
+  padding: clamp(30px, 5vw, 58px) clamp(22px, 4vw, 52px) !important;
+  min-height: 230px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: center !important;
+  border: 1px solid #2b2925 !important;
+  border-radius: 20px !important;
+  background:
+    radial-gradient(ellipse at 83% 15%, rgba(211,164,70,.19), transparent 37%),
+    linear-gradient(115deg,#101010 0%,#171614 58%,#282117 100%) !important;
+  box-shadow: 0 18px 42px rgba(19,17,12,.12) !important;
+}
+main[style*="max-width: 1120px"] > header::after {
+  content: "RENT · USE · RETURN";
+  position: absolute !important;
+  right: clamp(18px,4vw,48px) !important;
+  bottom: 24px !important;
+  color: rgba(232,190,102,.58) !important;
+  font-size: 10px !important;
+  font-weight: 800 !important;
+  letter-spacing: .22em !important;
+}
+main[style*="max-width: 1120px"] > header > div {
+  color: #e6b54f !important;
+  font-size: 11px !important;
+  letter-spacing: .2em !important;
+}
+main[style*="max-width: 1120px"] > header h1 {
+  color: #fff !important;
+  font-family: var(--sr-display, Georgia, serif) !important;
+  font-size: clamp(38px,5vw,64px) !important;
+  line-height: 1.02 !important;
+  letter-spacing: -.035em !important;
+  max-width: 680px !important;
+}
+main[style*="max-width: 1120px"] > header p {
+  color: #c7c2b8 !important;
+  font-size: 15px !important;
+  line-height: 1.6 !important;
+  max-width: 590px !important;
+}
+main[style*="max-width: 1120px"] > div:first-of-type {
+  padding: 7px !important;
+  width: fit-content !important;
+  max-width: 100% !important;
+  border: 1px solid #e2ddd3 !important;
+  border-radius: 13px !important;
+  background: #fff !important;
+  gap: 7px !important;
+}
+main[style*="max-width: 1120px"] button {
+  transition: background .18s ease, border-color .18s ease, transform .18s ease !important;
+}
+main[style*="max-width: 1120px"] button:not(:disabled):hover {
+  transform: translateY(-1px) !important;
+}
+main[style*="max-width: 1120px"] > div:first-of-type button {
+  border-radius: 9px !important;
+  min-height: 43px !important;
+  padding: 11px 20px !important;
+  letter-spacing: .01em !important;
+}
+main[style*="max-width: 1120px"] button[style*="background: rgb(41, 41, 41)"],
+main[style*="max-width: 1120px"] button[style*="background: rgb(51, 51, 51)"] {
+  color: #333 !important;
+  background: #f1eee8 !important;
+  border: 1px solid #e5dfd4 !important;
+}
+main[style*="max-width: 1120px"] p[role="alert"] {
+  color: #8e3038 !important;
+  background: #fff0ef !important;
+  border: 1px solid #f0cfcc !important;
+}
+main[style*="max-width: 1120px"] p[role="status"] {
+  color: #276a4b !important;
+  background: #edf7f0 !important;
+  border: 1px solid #cce5d3 !important;
+}
+main[style*="max-width: 1120px"] article {
+  color: #25231f !important;
+  background: #fff !important;
+  border: 1px solid #e8e2d8 !important;
+  border-radius: 15px !important;
+  box-shadow: 0 7px 24px rgba(30,26,17,.055) !important;
+  transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease !important;
+}
+main[style*="max-width: 1120px"] article:hover {
+  transform: translateY(-3px) !important;
+  border-color: #d9b66e !important;
+  box-shadow: 0 13px 30px rgba(30,26,17,.10) !important;
+}
+main[style*="max-width: 1120px"] article > div:first-child {
+  height: 220px !important;
+  background: linear-gradient(145deg,#f2efe9,#e8e3d9) !important;
+  border-bottom: 1px solid #e9e4db !important;
+}
+main[style*="max-width: 1120px"] article > div:first-child img {
+  object-fit: cover !important;
+  padding: 0 !important;
+}
+main[style*="max-width: 1120px"] article h3 {
+  color: #22211e !important;
+  font-size: 17px !important;
+  line-height: 1.35 !important;
+  letter-spacing: -.01em !important;
+}
+main[style*="max-width: 1120px"] article p {
+  line-height: 1.5 !important;
+}
+main[style*="max-width: 1120px"] article p[style*="font-weight: 800"] {
+  color: #966a1d !important;
+  font-size: 17px !important;
+}
+main[style*="max-width: 1120px"] article p[style*="font-size: 13px"] {
+  color: #77736b !important;
+}
+main[style*="max-width: 1120px"] button[style*="background: rgb(213, 178, 126)"] {
+  color: #17130b !important;
+  background: #e2ad43 !important;
+  border: 1px solid #d49b2e !important;
+  border-radius: 9px !important;
+  font-weight: 800 !important;
+}
+main[style*="max-width: 1120px"] button[style*="background: rgb(213, 178, 126)"]:hover {
+  background: #f0bf5a !important;
+}
+main[style*="max-width: 1120px"] > div[style*="max-width: 650px"],
+main[style*="max-width: 1120px"] > div[style*="margin-bottom: 18px"] {
+  color: #28251f !important;
+  background: #fff !important;
+  border: 1px solid #e5dfd4 !important;
+  border-radius: 16px !important;
+  box-shadow: 0 10px 30px rgba(30,26,17,.06) !important;
+}
+main[style*="max-width: 1120px"] > div[style*="max-width: 650px"] h2,
+main[style*="max-width: 1120px"] > div[style*="max-width: 650px"] h3 {
+  color: #201f1c !important;
+  font-family: var(--sr-display, Georgia, serif) !important;
+}
+main[style*="max-width: 1120px"] > div[style*="max-width: 650px"] p,
+main[style*="max-width: 1120px"] > div[style*="max-width: 650px"] label,
+main[style*="max-width: 1120px"] > div[style*="margin-bottom: 18px"] p {
+  color: #625e56 !important;
+}
+main[style*="max-width: 1120px"] input:not([type="checkbox"]),
+main[style*="max-width: 1120px"] select,
+main[style*="max-width: 1120px"] textarea {
+  color: #24221e !important;
+  background: #fbfaf7 !important;
+  border: 1px solid #dcd6ca !important;
+  border-radius: 9px !important;
+}
+main[style*="max-width: 1120px"] input:focus,
+main[style*="max-width: 1120px"] select:focus,
+main[style*="max-width: 1120px"] textarea:focus {
+  outline: none !important;
+  border-color: #c99a3d !important;
+  box-shadow: 0 0 0 3px rgba(226,173,67,.16) !important;
+}
+main[style*="max-width: 1120px"] input[type="checkbox"] {
+  accent-color: #bd8b2e !important;
+}
+main[style*="max-width: 1120px"] article strong {
+  color: #24221e !important;
+}
+main[style*="max-width: 1120px"] article strong[style*="color: rgb(213, 178, 126)"] {
+  color: #966a1d !important;
+}
+main[style*="max-width: 1120px"] article > div[style*="display: flex"] button {
+  border-radius: 9px !important;
+}
+main[style*="max-width: 1120px"] article > div[style*="margin-top: 16px"] {
+  padding-top: 14px !important;
+  border-top: 1px solid #eee9e0 !important;
+}
+main[style*="max-width: 1120px"] article > div[style*="margin-top: 16px"] label {
+  color: #514d45 !important;
+}
+main[style*="max-width: 1120px"] article > div[style*="margin-top: 16px"] button {
+  background: #8c3438 !important;
+  border-radius: 9px !important;
+}
+main[style*="max-width: 1120px"] > p {
+  color: #6f6a61 !important;
+}
+@media (max-width: 650px) {
+  main[style*="max-width: 1120px"] {
+    padding: 18px 13px 100px !important;
+  }
+  main[style*="max-width: 1120px"] > header {
+    min-height: 220px !important;
+    padding: 27px 20px !important;
+    border-radius: 15px !important;
+  }
+  main[style*="max-width: 1120px"] > header::after {
+    right: 18px !important;
+    bottom: 15px !important;
+    font-size: 9px !important;
+  }
+  main[style*="max-width: 1120px"] article > div:first-child {
+    height: 205px !important;
+  }
+}
