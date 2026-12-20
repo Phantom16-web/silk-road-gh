@@ -311,14 +311,13 @@ function PaystackPay({ checkoutId, claimToken, amount, phone: initialPhone, test
   // Waiting for the buyer: count down the prompt window and check with the server every 4 seconds.
   useEffect(() => {
     if (state !== "prompt" && state !== "card" && state !== "otp") return undefined
-    if (testing) { const clock = setInterval(() => setLeft(Math.max(0, PROMPT_SECONDS - Math.floor((Date.now() - startedAt.current) / 1000))), 1000); return () => clearInterval(clock) }
     const tick = () => setLeft(Math.max(0, PROMPT_SECONDS - Math.floor((Date.now() - startedAt.current) / 1000)))
     const clock = setInterval(tick, 1000)
     const poll = setInterval(() => { if (document.visibilityState === "visible") verify(true) }, 4000)
     const wake = () => { if (document.visibilityState === "visible") verify(true) }
     document.addEventListener("visibilitychange", wake)
     return () => { clearInterval(clock); clearInterval(poll); document.removeEventListener("visibilitychange", wake) }
-  }, [state, verify, testing])
+  }, [state, verify])
 
   const net = NETWORKS[network]
   const waiting = state === "prompt" || state === "card"
