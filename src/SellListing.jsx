@@ -1302,7 +1302,13 @@ export default function SellListing({ user, onRequestAuth, onClose }) {
 
   const handlePublish = async () => {
     if (!user) {
-      onRequestAuth(() => setStep(3))
+      // Registration is only an authentication step, not publication.
+      // After authentication, return to the completed preview and require
+      // the seller to press Publish Listing again.
+      onRequestAuth(() => {
+        setPublishError("")
+        setStep(2)
+      })
       return
     }
 
