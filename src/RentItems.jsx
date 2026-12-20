@@ -150,20 +150,20 @@ export default function RentItems({ rate, initialListing = null }) {
   useEffect(() => { loadListings() }, [])
   useEffect(() => { if (tab === "mine") loadBookings() }, [tab])
 
-  // Test rentals are funded by the Owner through the protected testing-payments
-  // workflow. Keep the renter screen synchronized with that server-side action.
+  // Testing Mode Paystack rentals are simulated automatically by the backend.
+  // This lightweight refresh only reconciles the displayed state after creation.
   useEffect(() => {
     if (!order?.id || !order?.listingId || order.environment !== "testing" || order.status === "escrow_held") return
     let active = true
     const refreshTestRental = async () => {
       try {
-        const current = await api(`/rentals/reservation/${encodeURIComponent(order.listingId)}/current`)
-        if (!active || !current?.order?.orderId || current.order.orderId !== order.id) return
-        const next = { ...order, status: current.order.paymentStatus || order.status }
+        const result = await api(`/orders/${encodeURIComponent(order.id)}/simulate-test-rental`, { method: "POST", body: "{}" })
+        if (!active || !result?.paymentStatus) return
+        const next = { ...order, status: result.paymentStatus }
         if (next.status !== order.status) {
           setOrder(next)
           localStorage.setItem(scopedKey("sr_pending_rental_order"), JSON.stringify(next))
-          if (next.status === "escrow_held") setNotice("The Owner has confirmed simulated test escrow. No real money was collected. You may now activate the rental.")
+          if (next.status === "escrow_held") setNotice("Test payment automatically simulated. No real money was collected. You may now activate the rental.")
         }
       } catch {
         // A temporary network failure must not clear or alter a pending order.
@@ -272,9 +272,11 @@ export default function RentItems({ rate, initialListing = null }) {
         rentalDays: days,
       }
       savePendingOrder(pending)
-      setNotice(pending.paymentMethod === "paystack"
-        ? "Rental order created successfully. Continue to Paystack to pay. Escrow remains unverified until the server confirms payment."
-        : "Rental order created successfully. Submit your actual MoMo payment evidence for administrator review.")
+      setNotice(data.simulatedPayment
+        ? "Rental order created. Test payment was automatically simulated and escrow is verified. No real money was collected. Accept the accountability terms to activate the rental."
+        : pending.paymentMethod === "paystack"
+          ? "Rental order created. Continue to Paystack to complete payment; escrow will update automatically after provider verification."
+          : "Rental order created. Submit your Mobile Money payment evidence for verification.")
     } catch (e) {
       setError(e.message || "Rental creation failed. No further attempt should be made until this message is reviewed.")
     } finally { setBusy(false) }
@@ -415,7 +417,7 @@ export default function RentItems({ rate, initialListing = null }) {
       {order && !selected && (
         <section className="rent-order-resume">
           <div><span className="rent-overline">PENDING RENTAL ORDER</span><h3>Order {order.id}</h3><p>{order.paymentMethod} · {money(order.amount)}</p></div>
-          {order.status === "escrow_held" ? <p className="rent-payment-verified">Payment verified and held in escrow. Do not pay again.</p> : order.environment === "testing" ? <p className="rent-payment-note">Testing Mode: waiting for the Owner to approve simulated escrow. This does not collect real money. This screen checks for the Owner's confirmation automatically.</p> : order.paymentMethod === "paystack" && <>
+          {order.status === "escrow_held" ? <p className="rent-payment-verified">{order.environment === "testing" ? "Test payment automatically simulated and held in escrow. No real money was collected." : "Payment verified and held in escrow. Do not pay again."}</p> : order.environment === "testing" && order.paymentMethod === "paystack" ? <p className="rent-payment-note">Testing Mode: Paystack payment is simulated automatically by the server. No real money is collected and no Owner approval is required.</p> : order.environment === "testing" ? <p className="rent-payment-note">Testing Mode is active. This payment method does not support automatic Paystack simulation.</p> : order.paymentMethod === "paystack" && <>
             <button className="rent-btn gold" disabled={busy || !!order.paymentId} onClick={startPaystack}>Continue to Paystack</button>
             {order.paymentId && <button className="rent-btn dark" disabled={busy} onClick={verifyPaystack}>Verify payment</button>}
           </>}
@@ -509,7 +511,8 @@ export default function RentItems({ rate, initialListing = null }) {
                 : <div className="rent-payment-box">
                   <span className="rent-overline">ORDER {order.id}</span><h3>Payment status: {statusLabel(order.status)}</h3><p>Environment: {order.environment} · Payable: {money(order.amount)}</p>
                   {order.status === "escrow_held" ? <p className="rent-payment-verified">Payment verified and held in escrow. Do not make another payment. You may now activate the rental after confirming the accountability terms.</p>
-                    : order.environment === "testing" ? <p className="rent-payment-note">Testing Mode: waiting for the Owner to approve simulated escrow. No real payment is taken. This status refreshes automatically.</p>
+                    : order.environment === "testing" && order.paymentMethod === "paystack" ? <p className="rent-payment-note">Testing Mode: the server is automatically simulating Paystack escrow. No real money is collected and no Owner approval is required.</p>
+                    : order.environment === "testing" ? <p className="rent-payment-note">Testing Mode is active. This payment method does not support automatic Paystack simulation.</p>
                     : order.paymentMethod === "paystack" ? <div className="rent-payment-actions">
                     <button className="rent-btn gold" disabled={busy || !!order.paymentId} onClick={startPaystack}>Pay securely with Paystack</button>
                     {order.paymentId && <button className="rent-btn dark" disabled={busy} onClick={verifyPaystack}>Verify Paystack payment</button>}
