@@ -39,6 +39,30 @@ export async function refreshSellerNotifications(sellerId) {
   } catch (err) { console.warn("Notification sync unavailable", err) }
   return getSellerNotifications(sellerId)
 }
+
+// Dismiss on the server first. Only clear the local cache after the server confirms,
+// otherwise a failed request would make notifications appear cleared until next sync.
+export async function clearSellerNotifications(sellerId) {
+  if (!sellerId) return false
+  if (!localStorage.getItem("silkroad_token")) {
+    setSellerNotifications(sellerId, [])
+    return true
+  }
+  try {
+    const response = await fetch(`${API_URL}/seller-notifications/clear`, {
+      method: "DELETE",
+      headers: authHeaders(),
+    })
+    if (!response.ok) throw new Error("Could not clear seller notifications")
+    setSellerNotifications(sellerId, [])
+    return true
+  } catch (err) {
+    console.warn("Seller notification clear failed", err)
+    await refreshSellerNotifications(sellerId)
+    return false
+  }
+}
+
 export function markAllNotificationsRead(sellerId) {
   setSellerNotifications(sellerId, readCache().filter(n => String(n.sellerId) === String(sellerId)).map(n => ({ ...n, status: "read" })))
   if (!localStorage.getItem("silkroad_token")) return
@@ -70,7 +94,7 @@ export function connectSellerSocket(sellerId) {
       if (existing.some(n => n.id === data.id)) return
       setSellerNotifications(id, [{ ...data, sellerId: id, status: "unread" }, ...existing])
       window.dispatchEvent(new CustomEvent("silkroad_new_order", { detail: data }))
-      fireToast({ kind: "new_order", title: "New paid order", message: `An order worth ₵${Number(data.amount || 0).toLocaleString()} is ready for fulfillment.` })
+      fireToast({ kind: "new_order", title: "New order received", message: `An order worth ₵${Number(data.amount || 0).toLocaleString()} is awaiting payment confirmation.` })
     })
     const events = {
       delivery_accepted: "silkroad_delivery_update",
