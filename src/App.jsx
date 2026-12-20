@@ -744,6 +744,11 @@ function App() {
                       <button type="button" onClick={() => setShowTracker(true)}><span className="ic"><AIcon name="pin" size={19} /></span>Track an order</button>
                       <button type="button" onClick={() => setShowSell(true)}><span className="ic"><AIcon name="plus" size={19} stroke={2.6} /></span>Sell an item</button>
                     </div>
+                    <div className="sr-trust">
+                      <span><AIcon name="shield" size={15} />Escrow protected</span>
+                      <span><AIcon name="bike" size={15} />Verified riders</span>
+                      <span><AIcon name="phone" size={15} />Pay with MoMo</span>
+                    </div>
                   </>) : (<>
                     <span className="sr-eyebrow">Ghana’s campus marketplace</span>
                     <h2>Buy, sell and rent <em>anything on campus.</em></h2>
@@ -751,11 +756,6 @@ function App() {
                     <div className="sr-cta">
                       <button type="button" className="sr-btn primary" onClick={() => document.getElementById("sr-listings")?.scrollIntoView({ behavior: "smooth", block: "start" })}>Start shopping <AIcon name="arrow" size={18} stroke={2.4} /></button>
                       <button type="button" className="sr-btn ghost" onClick={() => setShowAuth(true)}>Create free account</button>
-                    </div>
-                    <div className="sr-trust">
-                      <span><AIcon name="shield" size={15} />Escrow protected</span>
-                      <span><AIcon name="bike" size={15} />Verified riders</span>
-                      <span><AIcon name="phone" size={15} />Pay with MoMo</span>
                     </div>
                     <div className="sr-minilinks">
                       <button type="button" onClick={() => setShowTracker(true)}><AIcon name="pin" size={14} />Track an order</button>
@@ -878,16 +878,13 @@ function App() {
         </div>
       )}
       {showAuth && (
-        <div style={{ position: "fixed", inset: 0, zIndex: 1200, isolation: "isolate" }}>
         <Auth
           onAuth={userData => {
             setUser(userData)
             setShowAuth(false)
             connectSellerSocket(userData._id)
             if (authCallback) {
-              // Pass the confirmed authenticated user back into the listing
-              // wizard before clearing the pending callback.
-              authCallback(userData)
+              authCallback()
               setAuthCallback(null)
             }
           }}
@@ -896,7 +893,6 @@ function App() {
             setAuthCallback(null)
           }}
         />
-        </div>
       )}
       {showAccount && user && (
         <Account
@@ -918,8 +914,8 @@ function App() {
         <SellListing
           user={user}
           onRequestAuth={cb => {
-            // Keep the wizard mounted so the listing and selected photo survive sign-up.
             setAuthCallback(() => cb)
+            setShowSell(false)
             setShowAuth(true)
           }}
           onClose={() => {
