@@ -885,7 +885,9 @@ function App() {
             setShowAuth(false)
             connectSellerSocket(userData._id)
             if (authCallback) {
-              authCallback()
+              // Pass the confirmed authenticated user back into the listing
+              // wizard before clearing the pending callback.
+              authCallback(userData)
               setAuthCallback(null)
             }
           }}
