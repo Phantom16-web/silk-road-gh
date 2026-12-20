@@ -59,6 +59,23 @@ export default function RentItems({ rate, initialListing = null }) {
   }, [initialListing?._id])
 
   useEffect(() => {
+    if (!selected) return
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = "hidden"
+    const closeOnEscape = event => {
+      if (event.key === "Escape") {
+        setSelected(null)
+        setOrder(null)
+      }
+    }
+    window.addEventListener("keydown", closeOnEscape)
+    return () => {
+      document.body.style.overflow = previousOverflow
+      window.removeEventListener("keydown", closeOnEscape)
+    }
+  }, [selected])
+
+  useEffect(() => {
     let active = true
     setAvailability(null)
     if (selected?._id) {
@@ -326,15 +343,28 @@ export default function RentItems({ rate, initialListing = null }) {
           </div>}
       </>}
 
-      {selected && <section className="rent-detail">
-        <button className="rent-back" type="button" onClick={() => { setSelected(null); setOrder(null) }}>← Back to rentals</button>
+      {selected && <div
+        className="rent-modal-backdrop"
+        role="presentation"
+        onMouseDown={event => {
+          if (event.target === event.currentTarget) {
+            setSelected(null)
+            setOrder(null)
+          }
+        }}
+      >
+      <section className="rent-detail" role="dialog" aria-modal="true" aria-labelledby="rent-detail-title">
+        <div className="rent-detail-toolbar">
+          <button className="rent-back" type="button" onClick={() => { setSelected(null); setOrder(null) }}>← Back to rentals</button>
+          <button className="rent-modal-close" type="button" aria-label="Close listing details" onClick={() => { setSelected(null); setOrder(null) }}>×</button>
+        </div>
         <div className="rent-detail-layout">
           <div className="rent-detail-image">
             {selected.image ? <img src={selected.image} alt={selected.title || "Rental item"} /> : <div className="rent-no-photo">SILK ROAD RENTALS</div>}
           </div>
           <div className="rent-detail-content">
             <span className="rent-overline">{selected.category || "CAMPUS RENTAL"}</span>
-            <h2>{selected.title}</h2>
+            <h2 id="rent-detail-title">{selected.title}</h2>
             <div className={`rent-availability ${availability === true ? "available" : availability === false ? "unavailable" : ""}`}>
               <i />{availability === false ? "Currently unavailable — do not create or pay for an order." : availability === true ? "Currently available. Availability is not reserved until the paid rental is activated." : "Checking availability. Do not pay until confirmed."}
             </div>
@@ -368,7 +398,8 @@ export default function RentItems({ rate, initialListing = null }) {
             </div>
           </div>
         </div>
-      </section>}
+      </section>
+      </div>}
 
       {tab === "mine" && <section className="rent-my">
         {!authenticated ? <div className="rent-empty"><h3>Sign in to see your rentals</h3><p>Your active and past rental bookings will appear here.</p></div> : <>
