@@ -3,7 +3,7 @@ import { createPortal } from "react-dom"
 import "./NotificationCenter.css"
 import { Icon } from "./NotificationIcon"
 import { kindOf } from "./notificationKinds"
-import { getSellerNotifications, refreshSellerNotifications, markAllNotificationsRead } from "./OrderTracker"
+import { getSellerNotifications, refreshSellerNotifications, markAllNotificationsRead, clearSellerNotifications } from "./OrderTracker"
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000/api"
 const AUDIENCES = {
@@ -12,8 +12,8 @@ const AUDIENCES = {
 }
 
 const fromServer = n => ({ id: String(n.id), type: n.type, title: n.title || kindOf(n.type).title, message: n.message || "", createdAt: n.createdAt, unread: n.status !== "read", legacy: false })
-// Older "new paid order" alerts still live in the seller-notification store; show them in the same list.
-const fromLegacy = n => ({ id: `legacy-${n.id}`, type: "new_order", title: "New paid order", message: `An order worth ₵${Number(n.amount || 0).toLocaleString()} is ready for fulfillment.`, createdAt: n.createdAt, unread: n.status === "unread", legacy: true })
+// Older seller-order alerts are merged into the same inbox until dismissed server-side.
+const fromLegacy = n => ({ id: `legacy-${n.id}`, type: "new_order", title: "New order received", message: `An order worth ₵${Number(n.amount || 0).toLocaleString()} is awaiting payment confirmation.`, createdAt: n.createdAt, unread: n.status === "unread", legacy: true })
 
 function timeAgo(value) {
   const seconds = Math.max(0, Math.floor((Date.now() - new Date(value).getTime()) / 1000))
@@ -38,7 +38,7 @@ function useNotifications(audience, userId) {
   const [legacyTick, setLegacyTick] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(false)
-  const [fresh, setFresh] = useState(0) // bumps when a live notification lands, to ring the bell
+  const [fresh, setFresh] = useState(0)
   const headers = useCallback(() => ({ Authorization: `Bearer ${localStorage.getItem(cfg.tokenKey) || ""}` }), [cfg.tokenKey])
 
   const load = useCallback(async () => {
@@ -80,14 +80,30 @@ function useNotifications(audience, userId) {
     if (!item.unread) return
     if (item.legacy) { markAllNotificationsRead(userId); return }
     setServer(prev => prev.map(n => n.id === item.id ? { ...n, unread: false } : n))
-    try { await fetch(`${API_URL}${cfg.endpoint}/${encodeURIComponent(item.id)}/read`, { method: "PUT", headers: headers() }) } catch { load() }
+    try {
+      const response = await fetch(`${API_URL}${cfg.endpoint}/${encodeURIComponent(item.id)}/read`, { method: "PUT", headers: headers() })
+      if (!response.ok) throw new Error("Could not mark notification as read")
+    } catch { load() }
   }
   const markAll = async () => {
     setServer(prev => prev.map(n => ({ ...n, unread: false })))
     if (audience === "user" && userId) markAllNotificationsRead(userId)
-    try { await fetch(`${API_URL}${cfg.endpoint}/read-all`, { method: "PUT", headers: headers() }) } catch { load() }
+    try {
+      const response = await fetch(`${API_URL}${cfg.endpoint}/read-all`, { method: "PUT", headers: headers() })
+      if (!response.ok) throw new Error("Could not mark all notifications as read")
+    } catch { load() }
   }
-  return { items, unread, loading, error, fresh, reload: load, markRead, markAll }
+  const clearAll = async () => {
+    const response = await fetch(`${API_URL}${cfg.endpoint}/clear`, { method: "DELETE", headers: headers() })
+    if (!response.ok) throw new Error("Could not clear notifications")
+    setServer([])
+    if (audience === "user" && userId) {
+      const cleared = await clearSellerNotifications(userId)
+      if (!cleared) throw new Error("Seller order notifications could not be cleared")
+    }
+    setLegacyTick(x => x + 1)
+  }
+  return { items, unread, loading, error, fresh, reload: load, markRead, markAll, clearAll }
 }
 
 function EmptyArt() {
@@ -100,10 +116,12 @@ function EmptyArt() {
 
 export function NotificationBell({ sellerId, userId, audience = "user", onClick, variant = "bell" }) {
   const id = userId || sellerId
-  const { items, unread, loading, error, fresh, reload, markRead, markAll } = useNotifications(audience, id)
+  const { items, unread, loading, error, fresh, reload, markRead, markAll, clearAll } = useNotifications(audience, id)
   const [open, setOpen] = useState(false)
   const [tab, setTab] = useState("all")
   const [ringing, setRinging] = useState(false)
+  const [clearing, setClearing] = useState(false)
+  const [clearError, setClearError] = useState("")
   const closeRef = useRef(null)
 
   useEffect(() => { if (!fresh) return undefined; const on = setTimeout(() => setRinging(true), 0); const off = setTimeout(() => setRinging(false), 1400); return () => { clearTimeout(on); clearTimeout(off) } }, [fresh])
@@ -121,6 +139,13 @@ export function NotificationBell({ sellerId, userId, audience = "user", onClick,
   const shown = tab === "unread" ? items.filter(n => n.unread) : items
   const groups = []
   shown.forEach(n => { const label = dayLabel(n.createdAt); const last = groups[groups.length - 1]; if (last && last.label === label) last.rows.push(n); else groups.push({ label, rows: [n] }) })
+  const handleClear = async () => {
+    if (clearing || items.length === 0) return
+    setClearing(true); setClearError("")
+    try { await clearAll() }
+    catch (err) { setClearError(err.message || "Could not clear notifications. Please retry."); await reload() }
+    finally { setClearing(false) }
+  }
 
   return <>
     {variant === "row"
@@ -153,6 +178,7 @@ export function NotificationBell({ sellerId, userId, audience = "user", onClick,
           <span className="nc-tab-bar" style={{ transform: `translateX(${tab === "all" ? 0 : 100}%)` }} />
         </div>
         <div className="nc-scroll">
+          {clearError && <div role="alert" style={{ margin: "10px 8px", padding: "10px 12px", border: "1px solid #6b3434", borderRadius: 10, color: "#f2b5b5", background: "#291515", fontSize: 12, lineHeight: 1.5 }}>{clearError}</div>}
           {loading && items.length === 0 && [0, 1, 2].map(i => <div className="nc-skel" key={i}><span /><div><b /><i /></div></div>)}
           {!loading && error && items.length === 0 && <div className="nc-empty"><p>We couldn’t load your notifications.</p><button type="button" className="nc-link" onClick={reload}>Try again</button></div>}
           {!loading && !error && shown.length === 0 && <div className="nc-empty"><EmptyArt /><h3>{tab === "unread" ? "Nothing unread" : "You’re all caught up"}</h3><p>New orders, rider updates and delivery codes show up here the moment they happen.</p></div>}
@@ -170,6 +196,7 @@ export function NotificationBell({ sellerId, userId, audience = "user", onClick,
         </div>
         <footer className="nc-foot">
           <button type="button" className="nc-ghost" disabled={unread === 0} onClick={markAll}><Icon name="checks" size={17} />Mark all as read</button>
+          <button type="button" className="nc-ghost" disabled={items.length === 0 || clearing} onClick={handleClear}>{clearing ? "Clearing…" : "Clear notifications"}</button>
           {onClick && <button type="button" className="nc-solid" onClick={() => { setOpen(false); onClick() }}>My account</button>}
         </footer>
       </aside>
