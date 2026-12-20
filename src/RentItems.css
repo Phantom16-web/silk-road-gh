@@ -269,3 +269,10 @@
     max-height:290px;
   }
 }
+
+/* Keep request feedback inside the active listing dialog, above its form. */
+.rent-modal-messages { position:sticky; top:-1px; z-index:3; margin:-2px -2px 14px; padding:2px; background:#fff; }
+.rent-modal-messages .rent-alert { margin:0 0 8px; box-shadow:0 4px 14px rgba(20,16,10,.07); }
+.rent-modal-messages .rent-alert:last-child { margin-bottom:0; }
+
+.rent-payment-verified { margin:0; padding:12px; border:1px solid #cce5d3; border-radius:8px; color:#276a4b; background:#edf7f0; font-size:11px; line-height:1.6; }
