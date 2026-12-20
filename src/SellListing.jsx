@@ -1,4 +1,4 @@
-import { useState, useRef, useCallback, useEffect } from "react"
+import { useState, useRef, useEffect } from "react"
 import { createListing } from "./api"
 
 const CATEGORIES_PRODUCT = [
@@ -181,857 +181,44 @@ function SectionLabel({ children }) {
 
 // ── Image Editor ────────────────────────────────────────────────────────────
 
-function ImageEditor({
-  originalPreview,
-  editedPreview,
-  settings,
-  onSettingsChange,
-  onReset,
-  onChooseImage,
-  onTakePhoto,
-  inputRef,
-  onFileChange,
-  error,
-}) {
-  const change = (field, value) => {
-    onSettingsChange(previous => ({
-      ...previous,
-      [field]: value,
-    }))
-  }
-
+function ImageEditor({ originalPreview, editedPreview, settings, onSettingsChange, onReset, onChooseImage, inputRef, onFileChange, error }) {
+  const change = (field, value) => onSettingsChange(previous => ({ ...previous, [field]: value }))
   return (
-    <div
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        gap: "16px",
-      }}
-    >
+    <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
       <div>
         <SectionLabel>Listing photo</SectionLabel>
-
-        <div
-          style={{
-            color: "#777",
-            fontSize: "12px",
-            lineHeight: "1.6",
-            marginBottom: "12px",
-          }}
-        >
-          Choose a photo, then adjust how it appears on the marketplace.
-          Your original photo stays unchanged while you edit.
-        </div>
-
-        <input
-          type="file"
-          accept="image/*"
-          ref={inputRef}
-          onChange={onFileChange}
-          style={{ display: "none" }}
-        />
-
-        <div
-          style={{
-            display: "flex",
-            gap: "8px",
-            flexWrap: "wrap",
-          }}
-        >
-          <button
-            type="button"
-            onClick={onChooseImage}
-            style={secondaryButton}
-          >
-            📁 Choose from Device
-          </button>
-
-          <button
-            type="button"
-            onClick={onTakePhoto}
-            style={secondaryButton}
-          >
-            📸 Take a Photo
-          </button>
-        </div>
+        <p style={{ color: "#928b80", fontSize: 13, lineHeight: 1.6, margin: "0 0 12px" }}>
+          Add a clear photo. Your device will offer the available camera, photo library, and file options.
+        </p>
+        <input type="file" accept="image/*" ref={inputRef} onChange={onFileChange} style={{ display: "none" }} />
+        <button type="button" onClick={onChooseImage} style={{ ...buttonBase, width: "100%", minHeight: 54, padding: "14px 18px", background: "linear-gradient(135deg, #d7b77f, #b88b4c)", border: "1px solid #e3c995", color: "#17130d", fontSize: 14, fontWeight: 800, boxShadow: "0 8px 24px rgba(200,169,126,.12)" }}>
+          {originalPreview ? "Change listing photo" : "＋ Add listing photo"}
+        </button>
+        {error && <div style={{ color: "#fca5a5", fontSize: 12, marginTop: 8 }}>{error}</div>}
       </div>
-
-      {originalPreview && (
-        <>
-          <div>
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                gap: "10px",
-                marginBottom: "10px",
-              }}
-            >
-              <SectionLabel>Live marketplace preview</SectionLabel>
-
-              <span
-                style={{
-                  fontSize: "11px",
-                  color: "#6ee7b7",
-                  background: "#064e3b33",
-                  borderRadius: "20px",
-                  padding: "5px 8px",
-                  whiteSpace: "nowrap",
-                }}
-              >
-                4:3 frame
-              </span>
-            </div>
-
-            <div
-              style={{
-                width: "100%",
-                aspectRatio: "4 / 3",
-                background: settings.background,
-                borderRadius: "12px",
-                overflow: "hidden",
-                border: "1px solid #333",
-                position: "relative",
-              }}
-            >
-              {editedPreview ? (
-                <img
-                  src={editedPreview}
-                  alt="Edited listing preview"
-                  style={{
-                    display: "block",
-                    width: "100%",
-                    height: "100%",
-                    objectFit: "cover",
-                  }}
-                />
-              ) : (
-                <div
-                  style={{
-                    position: "absolute",
-                    inset: 0,
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    color: "#777",
-                    fontSize: "13px",
-                  }}
-                >
-                  Preparing preview…
-                </div>
-              )}
-            </div>
-
-            <div
-              style={{
-                fontSize: "11px",
-                color: "#666",
-                marginTop: "8px",
-                lineHeight: "1.5",
-              }}
-            >
-              This preview shows the edited image that will be uploaded.
-            </div>
+      {originalPreview && <>
+        <div>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, marginBottom: 10 }}>
+            <SectionLabel>Marketplace preview</SectionLabel>
+            <span style={{ fontSize: 11, color: GOLD, background: "#c8a97e18", border: "1px solid #c8a97e33", borderRadius: 20, padding: "5px 9px" }}>4:3 image</span>
           </div>
-
-          <div
-            style={{
-              background: "#181818",
-              border: "1px solid #292929",
-              borderRadius: "12px",
-              padding: "16px",
-              display: "flex",
-              flexDirection: "column",
-              gap: "18px",
-            }}
-          >
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                gap: "10px",
-              }}
-            >
-              <div>
-                <div
-                  style={{
-                    fontSize: "14px",
-                    fontWeight: "700",
-                    color: "#f0ede8",
-                  }}
-                >
-                  Adjust your photo
-                </div>
-
-                <div
-                  style={{
-                    fontSize: "11px",
-                    color: "#777",
-                    marginTop: "4px",
-                  }}
-                >
-                  The default settings are optimized for a marketplace card.
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={onReset}
-                style={{
-                  ...buttonBase,
-                  background: "transparent",
-                  border: "1px solid #444",
-                  color: "#c8a97e",
-                  padding: "8px 10px",
-                  fontSize: "11px",
-                  whiteSpace: "nowrap",
-                }}
-              >
-                ↺ Reset
-              </button>
-            </div>
-
-            {/* Fit mode */}
-            <div>
-              <SectionLabel>Image display</SectionLabel>
-
-              <div
-                style={{
-                  display: "grid",
-                  gridTemplateColumns: "1fr 1fr",
-                  gap: "8px",
-                }}
-              >
-                {[
-                  {
-                    value: "cover",
-                    title: "Fill frame",
-                    description: "Fills the card; edges may be cropped.",
-                  },
-                  {
-                    value: "contain",
-                    title: "Show whole image",
-                    description: "Keeps the whole image visible.",
-                  },
-                ].map(option => {
-                  const selected = settings.fit === option.value
-
-                  return (
-                    <button
-                      key={option.value}
-                      type="button"
-                      onClick={() => change("fit", option.value)}
-                      style={{
-                        ...buttonBase,
-                        padding: "12px",
-                        textAlign: "left",
-                        border: `1px solid ${
-                          selected ? GOLD : "#333"
-                        }`,
-                        background: selected ? "#c8a97e18" : "#202020",
-                        color: selected ? GOLD : "#aaa",
-                      }}
-                    >
-                      <div
-                        style={{
-                          fontSize: "13px",
-                          fontWeight: "700",
-                          marginBottom: "5px",
-                        }}
-                      >
-                        {option.title}
-                      </div>
-
-                      <div
-                        style={{
-                          fontSize: "11px",
-                          lineHeight: "1.5",
-                          color: selected ? "#d7c3a8" : "#777",
-                          fontWeight: "400",
-                        }}
-                      >
-                        {option.description}
-                      </div>
-                    </button>
-                  )
-                })}
-              </div>
-            </div>
-
-            {/* Zoom */}
-            <div>
-              <div
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  marginBottom: "8px",
-                }}
-              >
-                <SectionLabel>Zoom</SectionLabel>
-
-                <span
-                  style={{
-                    color: GOLD,
-                    fontSize: "12px",
-                    fontWeight: "700",
-                  }}
-                >
-                  {settings.zoom.toFixed(2)}×
-                </span>
-              </div>
-
-              <input
-                aria-label="Image zoom"
-                type="range"
-                min="1"
-                max="2"
-                step="0.05"
-                value={settings.zoom}
-                onChange={event =>
-                  change("zoom", Number(event.target.value))
-                }
-                style={{
-                  width: "100%",
-                  accentColor: GOLD,
-                  cursor: "pointer",
-                }}
-              />
-
-              <div
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  fontSize: "11px",
-                  color: "#666",
-                }}
-              >
-                <span>Normal</span>
-                <span>Zoom in</span>
-              </div>
-            </div>
-
-            {/* Horizontal position */}
-            <div>
-              <div
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  marginBottom: "8px",
-                }}
-              >
-                <SectionLabel>Horizontal position</SectionLabel>
-
-                <span style={{ fontSize: "11px", color: GOLD }}>
-                  {settings.positionX}%
-                </span>
-              </div>
-
-              <input
-                aria-label="Horizontal image position"
-                type="range"
-                min="0"
-                max="100"
-                step="1"
-                value={settings.positionX}
-                onChange={event =>
-                  change("positionX", Number(event.target.value))
-                }
-                style={{
-                  width: "100%",
-                  accentColor: GOLD,
-                  cursor: "pointer",
-                }}
-              />
-
-              <div
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  fontSize: "11px",
-                  color: "#666",
-                }}
-              >
-                <span>Left</span>
-                <span>Centered at 50%</span>
-                <span>Right</span>
-              </div>
-            </div>
-
-            {/* Vertical position */}
-            <div>
-              <div
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  marginBottom: "8px",
-                }}
-              >
-                <SectionLabel>Vertical position</SectionLabel>
-
-                <span style={{ fontSize: "11px", color: GOLD }}>
-                  {settings.positionY}%
-                </span>
-              </div>
-
-              <input
-                aria-label="Vertical image position"
-                type="range"
-                min="0"
-                max="100"
-                step="1"
-                value={settings.positionY}
-                onChange={event =>
-                  change("positionY", Number(event.target.value))
-                }
-                style={{
-                  width: "100%",
-                  accentColor: GOLD,
-                  cursor: "pointer",
-                }}
-              />
-
-              <div
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  fontSize: "11px",
-                  color: "#666",
-                }}
-              >
-                <span>Top</span>
-                <span>Centered at 50%</span>
-                <span>Bottom</span>
-              </div>
-            </div>
-
-            {/* Background */}
-            <div>
-              <SectionLabel>Background</SectionLabel>
-
-              <div
-                style={{
-                  display: "flex",
-                  flexWrap: "wrap",
-                  gap: "12px",
-                }}
-              >
-                {IMAGE_BACKGROUNDS.map(background => {
-                  const selected =
-                    settings.background === background.value
-
-                  return (
-                    <button
-                      key={background.value}
-                      type="button"
-                      title={background.label}
-                      aria-label={`${background.label} background`}
-                      aria-pressed={selected}
-                      onClick={() =>
-                        change("background", background.value)
-                      }
-                      style={{
-                        ...buttonBase,
-                        display: "flex",
-                        flexDirection: "column",
-                        alignItems: "center",
-                        gap: "6px",
-                        background: "transparent",
-                        border: "none",
-                        color: selected ? GOLD : "#888",
-                        padding: "0",
-                      }}
-                    >
-                      <span
-                        style={{
-                          display: "block",
-                          width: "34px",
-                          height: "34px",
-                          borderRadius: "50%",
-                          background: background.value,
-                          border: selected
-                            ? `3px solid ${GOLD}`
-                            : "2px solid #444",
-                          boxSizing: "border-box",
-                          boxShadow: selected
-                            ? "0 0 0 2px #c8a97e33"
-                            : "none",
-                        }}
-                      />
-
-                      <span style={{ fontSize: "11px" }}>
-                        {background.label}
-                      </span>
-                    </button>
-                  )
-                })}
-              </div>
-
-              <div
-                style={{
-                  color: "#666",
-                  fontSize: "11px",
-                  lineHeight: "1.5",
-                  marginTop: "10px",
-                }}
-              >
-                The background is most visible when using “Show whole image”
-                with photos that do not fill the frame.
-              </div>
-            </div>
+          <div style={{ width: "100%", aspectRatio: "4 / 3", background: settings.background, borderRadius: 14, overflow: "hidden", border: "1px solid #443a2b", position: "relative" }}>
+            {editedPreview ? <img src={editedPreview} alt="Edited listing preview" style={{ display: "block", width: "100%", height: "100%", objectFit: "cover" }} /> : <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", color: "#777", fontSize: 13 }}>Preparing preview…</div>}
           </div>
-        </>
-      )}
-
-      {error && (
-        <div
-          style={{
-            background: "#7f1d1d22",
-            border: "1px solid #7f1d1d",
-            borderRadius: "8px",
-            padding: "10px",
-            color: "#fca5a5",
-            fontSize: "12px",
-          }}
-        >
-          ⚠️ {error}
+          <div style={{ fontSize: 11, color: "#81796d", marginTop: 8 }}>This is how your image will be framed on the marketplace.</div>
         </div>
-      )}
-    </div>
-  )
-}
-
-// ── Webcam Modal ────────────────────────────────────────────────────────────
-
-function WebcamModal({ onCapture, onClose }) {
-  const videoRef = useRef(null)
-  const canvasRef = useRef(null)
-  const streamRef = useRef(null)
-
-  const [ready, setReady] = useState(false)
-  const [error, setError] = useState("")
-  const [captured, setCaptured] = useState(null)
-
-  const stopCamera = useCallback(() => {
-    if (streamRef.current) {
-      streamRef.current.getTracks().forEach(track => track.stop())
-      streamRef.current = null
-    }
-  }, [])
-
-  const startCamera = useCallback(async () => {
-    try {
-      if (!navigator.mediaDevices?.getUserMedia) {
-        setError("Camera access is not supported by this browser.")
-        return
-      }
-
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: {
-          facingMode: "environment",
-          width: { ideal: 1280 },
-          height: { ideal: 720 },
-        },
-      })
-
-      streamRef.current = stream
-
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream
-
-        videoRef.current.onloadedmetadata = async () => {
-          try {
-            await videoRef.current.play()
-            setReady(true)
-          } catch {
-            setError("Could not start the camera preview.")
-          }
-        }
-      }
-    } catch (err) {
-      if (err.name === "NotAllowedError") {
-        setError(
-          "Camera access denied. Please allow camera access in your browser settings."
-        )
-      } else if (err.name === "NotFoundError") {
-        setError("No camera found on this device.")
-      } else {
-        setError("Could not access camera: " + err.message)
-      }
-    }
-  }, [])
-
-  useEffect(() => {
-    startCamera()
-
-    return () => {
-      stopCamera()
-    }
-  }, [startCamera, stopCamera])
-
-  const handleCapture = () => {
-    if (!videoRef.current || !canvasRef.current) return
-
-    const video = videoRef.current
-    const canvas = canvasRef.current
-
-    if (!video.videoWidth || !video.videoHeight) {
-      setError("The camera is not ready yet. Please try again.")
-      return
-    }
-
-    canvas.width = video.videoWidth
-    canvas.height = video.videoHeight
-
-    const ctx = canvas.getContext("2d")
-
-    if (!ctx) {
-      setError("Could not capture the photo.")
-      return
-    }
-
-    ctx.drawImage(video, 0, 0)
-
-    setCaptured(canvas.toDataURL("image/jpeg", 0.92))
-  }
-
-  const handleUse = () => {
-    if (!canvasRef.current || !captured) return
-
-    canvasRef.current.toBlob(blob => {
-      if (!blob) {
-        setError("Could not prepare the captured photo.")
-        return
-      }
-
-      const file = new File(
-        [blob],
-        "webcam-photo.jpg",
-        {
-          type: "image/jpeg",
-          lastModified: Date.now(),
-        }
-      )
-
-      stopCamera()
-      onCapture(file, captured)
-    }, "image/jpeg", 0.92)
-  }
-
-  const handleClose = () => {
-    stopCamera()
-    onClose()
-  }
-
-  return (
-    <div
-      style={{
-        position: "fixed",
-        inset: 0,
-        background: "#000000ee",
-        zIndex: 500,
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        padding: "20px",
-      }}
-    >
-      <div
-        style={{
-          background: "#111",
-          borderRadius: "16px",
-          width: "100%",
-          maxWidth: "480px",
-          border: "1px solid #1e1e1e",
-          overflow: "hidden",
-        }}
-      >
-        <div
-          style={{
-            padding: "16px 20px",
-            borderBottom: "1px solid #1e1e1e",
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-          }}
-        >
-          <span style={{ fontSize: "16px", fontWeight: "700" }}>
-            📸 Take a Photo
-          </span>
-
-          <button
-            onClick={handleClose}
-            style={{
-              background: "transparent",
-              border: "none",
-              color: "#666",
-              fontSize: "22px",
-              cursor: "pointer",
-            }}
-          >
-            ✕
-          </button>
+        <div style={{ background: "#171715", border: "1px solid #393124", borderRadius: 14, padding: 16, display: "flex", flexDirection: "column", gap: 18 }}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
+            <div><div style={{ fontSize: 14, fontWeight: 700, color: "#eee8dc" }}>Fine-tune your photo</div><div style={{ fontSize: 11, color: "#8c8478", marginTop: 3 }}>Optional — the default framing is ready to use.</div></div>
+            <button type="button" onClick={onReset} style={{ ...secondaryButton, padding: "8px 10px" }}>Reset</button>
+          </div>
+          <div><SectionLabel>Image fit</SectionLabel><div style={{ display: "flex", gap: 8 }}>
+            {[{ label: "Fill frame", value: "cover" }, { label: "Show full image", value: "contain" }].map(option => <button key={option.value} type="button" onClick={() => change("fit", option.value)} style={{ ...secondaryButton, flex: 1, background: settings.fit === option.value ? "#c8a97e20" : "#20201d", borderColor: settings.fit === option.value ? GOLD : "#39352e", color: settings.fit === option.value ? "#e4c58f" : "#aaa" }}>{option.label}</button>)}
+          </div></div>
+          <div><div style={{ display: "flex", justifyContent: "space-between", marginBottom: 8 }}><SectionLabel>Zoom</SectionLabel><span style={{ color: GOLD, fontSize: 12 }}>{Math.round(settings.zoom * 100)}%</span></div><input type="range" min="0.7" max="2" step="0.05" value={settings.zoom} onChange={event => change("zoom", Number(event.target.value))} style={{ width: "100%", accentColor: GOLD }} /></div>
+          <div><SectionLabel>Background (for empty space)</SectionLabel><div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>{IMAGE_BACKGROUNDS.map(background => <button key={background.value} type="button" onClick={() => change("background", background.value)} style={{ display: "flex", alignItems: "center", gap: 7, background: "#222", color: "#c8c0b4", border: `1px solid ${settings.background === background.value ? GOLD : "#39352e"}`, borderRadius: 8, padding: "7px 10px", fontSize: 11, cursor: "pointer" }}><span style={{ width: 13, height: 13, borderRadius: 4, background: background.value, border: "1px solid #777" }} />{background.label}</button>)}</div></div>
         </div>
-
-        <div
-          style={{
-            padding: "20px",
-            display: "flex",
-            flexDirection: "column",
-            gap: "16px",
-          }}
-        >
-          {error ? (
-            <div
-              style={{
-                background: "#7f1d1d22",
-                border: "1px solid #7f1d1d",
-                borderRadius: "10px",
-                padding: "16px",
-                textAlign: "center",
-              }}
-            >
-              <div style={{ fontSize: "32px", marginBottom: "8px" }}>
-                📷
-              </div>
-
-              <div
-                style={{
-                  fontSize: "13px",
-                  color: "#fca5a5",
-                  lineHeight: "1.6",
-                }}
-              >
-                {error}
-              </div>
-
-              <button
-                onClick={handleClose}
-                style={{
-                  marginTop: "12px",
-                  background: GOLD,
-                  border: "none",
-                  padding: "10px 20px",
-                  borderRadius: "8px",
-                  fontWeight: "700",
-                  cursor: "pointer",
-                  fontSize: "13px",
-                }}
-              >
-                Close
-              </button>
-            </div>
-          ) : captured ? (
-            <>
-              <img
-                src={captured}
-                alt="Captured"
-                style={{
-                  width: "100%",
-                  borderRadius: "10px",
-                  display: "block",
-                }}
-              />
-
-              <div style={{ display: "flex", gap: "10px" }}>
-                <button
-                  onClick={() => setCaptured(null)}
-                  style={{
-                    ...buttonBase,
-                    flex: 1,
-                    background: "#1e1e1e",
-                    border: "1px solid #333",
-                    color: "#aaa",
-                    padding: "12px",
-                  }}
-                >
-                  🔄 Retake
-                </button>
-
-                <button
-                  onClick={handleUse}
-                  style={{
-                    ...buttonBase,
-                    flex: 2,
-                    background: GOLD,
-                    border: "none",
-                    color: "#000",
-                    padding: "12px",
-                    fontSize: "14px",
-                  }}
-                >
-                  ✅ Use This Photo
-                </button>
-              </div>
-            </>
-          ) : (
-            <>
-              <div
-                style={{
-                  position: "relative",
-                  background: "#000",
-                  borderRadius: "10px",
-                  overflow: "hidden",
-                  aspectRatio: "16 / 9",
-                }}
-              >
-                <video
-                  ref={videoRef}
-                  autoPlay
-                  playsInline
-                  muted
-                  style={{
-                    width: "100%",
-                    height: "100%",
-                    objectFit: "cover",
-                    display: "block",
-                  }}
-                />
-
-                {!ready && (
-                  <div
-                    style={{
-                      position: "absolute",
-                      inset: 0,
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      background: "#000",
-                      color: "#666",
-                      fontSize: "13px",
-                    }}
-                  >
-                    ⏳ Starting camera...
-                  </div>
-                )}
-              </div>
-
-              <canvas
-                ref={canvasRef}
-                style={{ display: "none" }}
-              />
-
-              <button
-                onClick={handleCapture}
-                disabled={!ready}
-                style={{
-                  ...buttonBase,
-                  background: ready ? GOLD : "#1e1e1e",
-                  border: "none",
-                  color: ready ? "#000" : "#555",
-                  padding: "14px",
-                  cursor: ready ? "pointer" : "not-allowed",
-                  fontSize: "15px",
-                }}
-              >
-                📸 Capture Photo
-              </button>
-            </>
-          )}
-        </div>
-      </div>
+      </>}
     </div>
   )
 }
@@ -1072,7 +259,6 @@ export default function SellListing({ user, onRequestAuth, onClose }) {
   const [errors, setErrors] = useState({})
   const [publishing, setPublishing] = useState(false)
   const [publishError, setPublishError] = useState("")
-  const [showWebcam, setShowWebcam] = useState(false)
 
   const fileInputRef = useRef(null)
 
@@ -1140,23 +326,6 @@ export default function SellListing({ user, onRequestAuth, onClose }) {
     reader.readAsDataURL(file)
   }
 
-  const handleWebcamCapture = (file, dataUrl) => {
-    setForm(previous => ({
-      ...previous,
-      photo: file,
-      photoPreview: dataUrl,
-    }))
-
-    setImageSettings({ ...DEFAULT_IMAGE_SETTINGS })
-    setEditedPhotoPreview(null)
-
-    setErrors(previous => ({
-      ...previous,
-      photo: null,
-    }))
-
-    setShowWebcam(false)
-  }
 
   // Keep the preview synchronized with the editor settings.
   useEffect(() => {
@@ -1428,8 +597,9 @@ export default function SellListing({ user, onRequestAuth, onClose }) {
         style={{
           position: "fixed",
           inset: 0,
-          background: "#000000cc",
-          zIndex: 300,
+          background: "rgba(5,5,5,.86)",
+          backdropFilter: "blur(8px)",
+          zIndex: 500,
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
@@ -1439,11 +609,11 @@ export default function SellListing({ user, onRequestAuth, onClose }) {
       >
         <div
           style={{
-            background: "#111",
-            borderRadius: "16px",
+            background: "#121210",
+            borderRadius: "20px",
             width: "100%",
             maxWidth: "480px",
-            border: "1px solid #1e1e1e",
+            border: "1px solid #403625",
             overflow: "hidden",
           }}
           onClick={event => event.stopPropagation()}
@@ -1451,7 +621,7 @@ export default function SellListing({ user, onRequestAuth, onClose }) {
           <div
             style={{
               padding: "20px 24px",
-              borderBottom: "1px solid #1e1e1e",
+              borderBottom: "1px solid #342d22",
               display: "flex",
               justifyContent: "space-between",
               alignItems: "center",
@@ -1600,19 +770,12 @@ export default function SellListing({ user, onRequestAuth, onClose }) {
   if (step === 1) {
     return (
       <>
-        {showWebcam && (
-          <WebcamModal
-            onCapture={handleWebcamCapture}
-            onClose={() => setShowWebcam(false)}
-          />
-        )}
-
         <div
           style={{
             position: "fixed",
             inset: 0,
             background: "#000000cc",
-            zIndex: 300,
+            zIndex: 500,
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
@@ -1626,16 +789,17 @@ export default function SellListing({ user, onRequestAuth, onClose }) {
               borderRadius: "16px",
               width: "100%",
               maxWidth: "560px",
-              maxHeight: "92vh",
+              maxHeight: "min(92vh, 900px)",
+            boxShadow: "0 28px 90px rgba(0,0,0,.55)",
               overflowY: "auto",
-              border: "1px solid #1e1e1e",
+              border: "1px solid #403625",
             }}
             onClick={event => event.stopPropagation()}
           >
             <div
               style={{
                 padding: "20px 24px",
-                borderBottom: "1px solid #1e1e1e",
+                borderBottom: "1px solid #342d22",
                 display: "flex",
                 justifyContent: "space-between",
                 alignItems: "center",
@@ -1696,6 +860,13 @@ export default function SellListing({ user, onRequestAuth, onClose }) {
                 gap: "22px",
               }}
             >
+              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                <div style={{ flex: 1, height: 4, borderRadius: 8, background: GOLD }} />
+                <div style={{ flex: 1, height: 4, borderRadius: 8, background: "#38332a" }} />
+                <span style={{ color: GOLD, fontSize: 11, fontWeight: 700, whiteSpace: "nowrap" }}>STEP 1 OF 2</span>
+              </div>
+              <div><div style={{ color: "#e9dfcf", fontSize: 20, fontWeight: 750, letterSpacing: "-.03em" }}>Build your listing</div><div style={{ color: "#928b80", fontSize: 12, marginTop: 5, lineHeight: 1.5 }}>Add the essentials first. You’ll review everything before it goes live.</div></div>
+
               {/* Photo editor */}
               <ImageEditor
                 originalPreview={form.photoPreview}
@@ -1704,7 +875,6 @@ export default function SellListing({ user, onRequestAuth, onClose }) {
                 onSettingsChange={setImageSettings}
                 onReset={resetImageSettings}
                 onChooseImage={() => fileInputRef.current?.click()}
-                onTakePhoto={() => setShowWebcam(true)}
                 inputRef={fileInputRef}
                 onFileChange={handlePhoto}
                 error={errors.photo}
@@ -2253,8 +1423,9 @@ export default function SellListing({ user, onRequestAuth, onClose }) {
         style={{
           position: "fixed",
           inset: 0,
-          background: "#000000cc",
-          zIndex: 300,
+          background: "rgba(5,5,5,.86)",
+          backdropFilter: "blur(8px)",
+          zIndex: 500,
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
@@ -2264,20 +1435,21 @@ export default function SellListing({ user, onRequestAuth, onClose }) {
       >
         <div
           style={{
-            background: "#111",
-            borderRadius: "16px",
+            background: "#121210",
+            borderRadius: "20px",
             width: "100%",
             maxWidth: "600px",
-            maxHeight: "92vh",
+            maxHeight: "min(92vh, 900px)",
+            boxShadow: "0 28px 90px rgba(0,0,0,.55)",
             overflowY: "auto",
-            border: "1px solid #1e1e1e",
+            border: "1px solid #403625",
           }}
           onClick={event => event.stopPropagation()}
         >
           <div
             style={{
               padding: "20px 24px",
-              borderBottom: "1px solid #1e1e1e",
+              borderBottom: "1px solid #342d22",
               display: "flex",
               justifyContent: "space-between",
               alignItems: "center",
@@ -2450,6 +1622,11 @@ export default function SellListing({ user, onRequestAuth, onClose }) {
               </button>
             </div>
 
+            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+              <div style={{ flex: 1, height: 4, borderRadius: 8, background: GOLD }} />
+              <div style={{ flex: 1, height: 4, borderRadius: 8, background: GOLD }} />
+              <span style={{ color: GOLD, fontSize: 11, fontWeight: 700, whiteSpace: "nowrap" }}>STEP 2 OF 2 · REVIEW</span>
+            </div>
             <div>
               <SectionLabel>Full listing summary</SectionLabel>
 
@@ -2461,7 +1638,7 @@ export default function SellListing({ user, onRequestAuth, onClose }) {
                   display: "flex",
                   flexDirection: "column",
                   gap: "10px",
-                  border: "1px solid #1e1e1e",
+                  border: "1px solid #403625",
                 }}
               >
                 {[
@@ -2571,7 +1748,7 @@ export default function SellListing({ user, onRequestAuth, onClose }) {
                   color: "#fcd34d",
                 }}
               >
-                👤 You'll need a free account to publish. It only takes a minute.
+                Create a free account to publish. Your listing details will stay here while you register.
               </div>
             )}
 
@@ -2624,8 +1801,8 @@ export default function SellListing({ user, onRequestAuth, onClose }) {
                 {publishing
                   ? "⏳ Preparing & Publishing..."
                   : user
-                    ? "🚀 Publish Listing"
-                    : "🔐 Sign Up & Publish"}
+                    ? "Publish listing"
+                    : "Create account to continue"}
               </button>
             </div>
           </div>
@@ -2644,8 +1821,9 @@ export default function SellListing({ user, onRequestAuth, onClose }) {
         style={{
           position: "fixed",
           inset: 0,
-          background: "#000000cc",
-          zIndex: 300,
+          background: "rgba(5,5,5,.86)",
+          backdropFilter: "blur(8px)",
+          zIndex: 500,
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
@@ -2655,11 +1833,11 @@ export default function SellListing({ user, onRequestAuth, onClose }) {
       >
         <div
           style={{
-            background: "#111",
-            borderRadius: "16px",
+            background: "#121210",
+            borderRadius: "20px",
             width: "100%",
             maxWidth: "440px",
-            border: "1px solid #1e1e1e",
+            border: "1px solid #403625",
             padding: "40px 32px",
             textAlign: "center",
             display: "flex",
