@@ -1,5 +1,5 @@
 import { scopedKey } from "./sessionGuard"
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { getListings } from "./api"
 import "./RentItems.css"
@@ -45,6 +45,11 @@ export default function RentItems({ rate, initialListing = null }) {
     catch { return null }
   })
   const [bookings, setBookings] = useState([])
+  const [bookingsLoading, setBookingsLoading] = useState(false)
+  const [bookingsLoaded, setBookingsLoaded] = useState(false)
+  const [bookingsError, setBookingsError] = useState("")
+  const bookingsRequestRef = useRef(0)
+  const bookingsTokenRef = useRef(localStorage.getItem("silkroad_token") || "")
   const [paymentReference, setPaymentReference] = useState("")
   const [evidenceUrl, setEvidenceUrl] = useState("")
   const [reason, setReason] = useState("")
@@ -54,7 +59,7 @@ export default function RentItems({ rate, initialListing = null }) {
   const [tab, setTab] = useState("browse")
   const [query, setQuery] = useState("")
   const [category, setCategory] = useState("All")
-  const authenticated = Boolean(localStorage.getItem("silkroad_token"))
+  const [authenticated, setAuthenticated] = useState(() => Boolean(localStorage.getItem("silkroad_token")))
 
   useEffect(() => {
     if (!initialListing?._id) return
@@ -140,11 +145,46 @@ export default function RentItems({ rate, initialListing = null }) {
   }
 
   async function loadBookings() {
-    if (!localStorage.getItem("silkroad_token")) return
+    const token = localStorage.getItem("silkroad_token")
+    if (!token) {
+      // Invalidate any request started before sign-out and never retain one
+      // account's bookings for the next account using this component.
+      bookingsRequestRef.current += 1
+      bookingsTokenRef.current = ""
+      setAuthenticated(false)
+      setBookings([])
+      setBookingsLoaded(false)
+      setBookingsLoading(false)
+      setBookingsError("")
+      return
+    }
+
+    setAuthenticated(true)
+    const requestId = ++bookingsRequestRef.current
+    const accountChanged = bookingsTokenRef.current !== token
+    if (accountChanged) {
+      bookingsTokenRef.current = token
+      setBookings([])
+      setBookingsLoaded(false)
+      setBookingsLoading(true)
+    } else if (!bookingsLoaded && bookings.length === 0) {
+      setBookingsLoading(true)
+    }
+    // Keep previously fetched bookings on screen during an ordinary refresh.
+    setBookingsError("")
+
     try {
       const data = await api("/rentals/mine")
-      setBookings(data.bookings || [])
-    } catch (e) { setError(e.message) }
+      if (requestId !== bookingsRequestRef.current) return
+      setBookings(Array.isArray(data.bookings) ? data.bookings : [])
+      setBookingsLoaded(true)
+      setBookingsError("")
+    } catch (e) {
+      if (requestId !== bookingsRequestRef.current) return
+      setBookingsError(e?.message || "Could not load your rentals. Please try again.")
+    } finally {
+      if (requestId === bookingsRequestRef.current) setBookingsLoading(false)
+    }
   }
 
   useEffect(() => { loadListings() }, [])
@@ -352,6 +392,17 @@ export default function RentItems({ rate, initialListing = null }) {
 
   async function action(booking, type) {
     resetMessage()
+    const requiredRole = {
+      handover: "owner",
+      receive: "renter",
+      "request-return": "renter",
+      "confirm-return": "owner",
+    }[type]
+    if (requiredRole && booking.viewerRole !== requiredRole) {
+      setError("This step belongs to the other rental participant. Refresh your bookings if the role looks incorrect.")
+      return
+    }
+    if (busy) return
     setBusy(true)
     try {
       const data = await api(`/rentals/${encodeURIComponent(booking._id)}/${type}`, {
@@ -407,7 +458,7 @@ export default function RentItems({ rate, initialListing = null }) {
         </div>
         <div className="rent-tabs" role="tablist" aria-label="Rental sections">
           <button type="button" role="tab" aria-selected={tab === "browse"} className={tab === "browse" ? "active" : ""} onClick={() => setTab("browse")}>Explore rentals</button>
-          <button type="button" role="tab" aria-selected={tab === "mine"} className={tab === "mine" ? "active" : ""} onClick={() => setTab("mine")}>My rentals</button>
+          <button type="button" role="tab" aria-selected={tab === "mine"} className={tab === "mine" ? "active" : ""} onClick={() => { setAuthenticated(Boolean(localStorage.getItem("silkroad_token"))); setTab("mine") }}>My rentals</button>
         </div>
       </section>
 
@@ -535,21 +586,32 @@ export default function RentItems({ rate, initialListing = null }) {
       {tab === "mine" && <section className="rent-my">
         {!authenticated ? <div className="rent-empty"><h3>Sign in to see your rentals</h3><p>Your active and past rental bookings will appear here.</p></div> : <>
           <div className="rent-results-heading"><div><span className="rent-overline">YOUR ACTIVITY</span><h2>My rental bookings</h2></div><button className="rent-btn dark" onClick={loadBookings}>Refresh</button></div>
-          {!bookings.length && <div className="rent-empty"><h3>No activated rentals yet</h3><p>Once payment is verified and your rental is activated, its progress will appear here.</p></div>}
-          <div className="rent-booking-list">{bookings.map(b => <article className="rent-booking" key={b._id}>
+          {bookingsError && <div className="rent-bookings-error" role="alert">
+            <span>{bookingsError}</span>
+            <button type="button" className="rent-btn dark" onClick={loadBookings}>Try again</button>
+          </div>}
+          {bookingsLoading && !bookings.length ? <div className="rent-bookings-loading" aria-label="Loading your rentals" aria-busy="true">
+            {[0, 1].map(item => <div className="rent-booking-skeleton" key={item}>
+              <span /><span /><span /><span />
+            </div>)}
+          </div> : !bookings.length ? <div className="rent-empty">
+            <h3>{bookingsError ? "Your rentals could not be loaded" : "No activated rentals yet"}</h3>
+            <p>{bookingsError ? "Your bookings have not been changed. Check your connection and try again." : "Once payment is verified and your rental is activated, its progress will appear here."}</p>
+            {bookingsError && <button className="rent-btn dark" onClick={loadBookings}>Retry loading</button>}
+          </div> : <div className="rent-booking-list">{bookings.map(b => <article className="rent-booking" key={b._id}>
             <div className="rent-booking-head"><div><span className="rent-overline">RENTAL REF · {String(b._id).slice(-8)}</span><h3>{statusLabel(b.status)}</h3></div><strong>{money(b.rentalAmount)}</strong></div>
             <div className="rent-booking-meta"><span>{b.rentalDays} day(s)</span>{b.dueAt && <span>Return due: {safeDate(b.dueAt)}</span>}</div>
             <div className="rent-booking-actions">
-              {b.status === "awaiting_handover" && <button className="rent-btn gold" disabled={busy} onClick={() => action(b, "handover")}>Owner: handed over</button>}
-              {b.status === "handed_over" && <button className="rent-btn gold" disabled={busy} onClick={() => action(b, "receive")}>Renter: confirm receipt</button>}
-              {b.status === "in_use" && <button className="rent-btn gold" disabled={busy} onClick={() => action(b, "request-return")}>Renter: request return</button>}
-              {b.status === "return_requested" && <button className="rent-btn gold" disabled={busy} onClick={() => action(b, "confirm-return")}>Owner: confirm return</button>}
+              {b.viewerRole === "owner" && b.status === "awaiting_handover" && <button className="rent-btn gold" disabled={busy} onClick={() => action(b, "handover")}>Confirm item handed over</button>}
+              {b.viewerRole === "renter" && b.status === "handed_over" && <button className="rent-btn gold" disabled={busy} onClick={() => action(b, "receive")}>Confirm item received</button>}
+              {b.viewerRole === "renter" && b.status === "in_use" && <button className="rent-btn gold" disabled={busy} onClick={() => action(b, "request-return")}>Request return</button>}
+              {b.viewerRole === "owner" && b.status === "return_requested" && <button className="rent-btn gold" disabled={busy} onClick={() => action(b, "confirm-return")}>Confirm item returned</button>}
             </div>
             {["handed_over", "in_use", "return_requested"].includes(b.status) && <div className="rent-dispute">
               <label>Report damage or a dispute<textarea value={reason} onChange={e => setReason(e.target.value)} placeholder="Describe the problem (at least 10 characters)" rows={3} /></label>
               <button className="rent-btn danger" disabled={busy || reason.trim().length < 10} onClick={() => action(b, "dispute")}>Open dispute</button>
             </div>}
-          </article>)}</div>
+          </article>)}</div>}
         </>}
       </section>}
       <footer className="rent-footer"><span>SILK ROAD GH / RENTALS</span><p>Access more. Own less. Treat every rental with care.</p></footer>
