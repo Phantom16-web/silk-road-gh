@@ -1,5 +1,5 @@
 /* Sign in / create account: split card on desktop, full-height sheet on phones. */
-.au-layer{position:fixed;inset:0;z-index:300;display:flex;align-items:center;justify-content:center;padding:20px;background:#050403b8;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);animation:auFade .25s ease;font-family:var(--sr-sans,Inter,system-ui,sans-serif);color:#f4f0e8}
+.au-layer{position:fixed;inset:0;z-index:12000;display:flex;align-items:center;justify-content:center;padding:20px;background:#050403b8;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);animation:auFade .25s ease;font-family:var(--sr-sans,Inter,system-ui,sans-serif);color:#f4f0e8}
 @keyframes auFade{from{opacity:0}to{opacity:1}}
 .au-card{position:relative;display:grid;grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr);width:min(960px,100%);max-height:min(92dvh,780px);border-radius:32px;overflow:hidden;background:#0f0e0c;border:1px solid #34302a;box-shadow:0 50px 120px #000d;animation:auRise .5s cubic-bezier(.2,.9,.25,1)}
 @keyframes auRise{from{opacity:0;transform:translateY(30px) scale(.97)}to{opacity:1;transform:none}}
