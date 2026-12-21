@@ -276,3 +276,57 @@
 .rent-modal-messages .rent-alert:last-child { margin-bottom:0; }
 
 .rent-payment-verified { margin:0; padding:12px; border:1px solid #cce5d3; border-radius:8px; color:#276a4b; background:#edf7f0; font-size:11px; line-height:1.6; }
+
+
+/* My Rentals: keep cached bookings visible while refreshing and show a
+   lightweight first-load skeleton instead of an empty-state flash. */
+.rent-bookings-loading {
+  display:grid;
+  gap:13px;
+}
+.rent-booking-skeleton {
+  display:grid;
+  gap:12px;
+  min-height:145px;
+  padding:19px;
+  border:1px solid #e7e1d7;
+  border-radius:12px;
+  background:#fff;
+}
+.rent-booking-skeleton span {
+  display:block;
+  height:11px;
+  max-width:42%;
+  border-radius:6px;
+  background:linear-gradient(90deg,#eeeae2 20%,#f8f6f1 48%,#eeeae2 76%);
+  background-size:220% 100%;
+  animation:rentSkeletonShimmer 1.35s ease-in-out infinite;
+}
+.rent-booking-skeleton span:nth-child(2) { max-width:26%; }
+.rent-booking-skeleton span:nth-child(3) { max-width:62%; }
+.rent-booking-skeleton span:nth-child(4) { max-width:34%; }
+@keyframes rentSkeletonShimmer {
+  from { background-position:100% 0; }
+  to { background-position:-120% 0; }
+}
+.rent-bookings-error {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  margin:12px 0;
+  padding:12px 14px;
+  border:1px solid #f0cfcc;
+  border-radius:9px;
+  color:#8e3038;
+  background:#fff0ef;
+  font-size:12px;
+  line-height:1.5;
+}
+.rent-bookings-error .rent-btn { flex:none; }
+@media(max-width:480px) {
+  .rent-bookings-error { align-items:flex-start; flex-direction:column; }
+}
+@media(prefers-reduced-motion:reduce) {
+  .rent-booking-skeleton span { animation:none; }
+}
