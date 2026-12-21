@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react"
 import "./AccountStyles.css"
+import "./SellerStudio.css"
 import { AIcon } from "./AccountIcons"
 import { CountMoney, AreaChart, Donut, Bars } from "./accountKit"
 import { cedi, cediShort, apiJson, timeAgo, orderStage } from "./accountUtils"
@@ -7,7 +8,7 @@ import { SellerOrderCard } from "./SellerFulfillment"
 import PayoutsPanel from "./PayoutsPanel"
 import ReviewSheet, { Stars } from "./ReviewSheet"
 import { ActiveRentals, ActiveServices, NotificationsTab } from "./AccountLegacy"
-import { updateProfile, changePassword, deleteAccount, getMyOrders, getSellingOrders, getMyListings, updateListing, deleteListing } from "./api"
+import { updateProfile, changePassword, deleteAccount, getMyOrders, getSellingOrders, getMyListings, updateListing, deleteListing, dismissAbandonedOrder, dismissAllAbandonedOrders } from "./api"
 import { getSellerNotifications } from "./OrderTracker"
 
 const UNIS = ["KNUST", "UG Legon", "Ashesi", "UDS", "UCC", "GIJ", "UHAS", "Other"]
@@ -24,6 +25,36 @@ function purchaseStatus(o) {
   return { label: o.status || "Processing", tone: "blue" }
 }
 
+function isAbandonedSellerOrder(order) {
+  if (!order || order.sellerDismissedAt) return false
+  const payment = String(order.paymentStatus || "").toLowerCase()
+  const fulfillment = String(order.fulfillmentStatus || "").toLowerCase()
+
+  // A pending checkout is cleanable only in the TEST environment and only
+  // before payment verification or any fulfilment activity has begun.
+  const abandonedTestCheckout = order.environment === "testing" &&
+    payment === "pending" &&
+    fulfillment === "pending_payment" &&
+    !order.paymentVerifiedAt &&
+    order.cancelled !== true &&
+    order.isSimulatedPayment !== true
+
+  const terminalFailure = ["failed", "refunded"].includes(payment) &&
+    (order.cancelled === true || fulfillment === "cancelled" || payment === "failed")
+
+  return abandonedTestCheckout || (terminalFailure &&
+    !["refund_pending", "release_pending", "disputed", "released"].includes(payment) &&
+    !["paid", "awaiting_delivery", "delivery_in_progress", "delivered_pending_otp", "completed", "disputed"].includes(fulfillment))
+}
+
+function abandonedReason(order) {
+  if (order.environment === "testing" && order.paymentStatus === "pending") return "Unfinished test checkout. No payment has been verified." 
+  return order.failureReason || order.paymentFailureReason || order.cancelReason || order.cancellationReason ||
+    (order.paymentStatus === "failed" ? "Payment failed or was not completed." :
+      order.paymentStatus === "refunded" ? "Order was cancelled and refunded." :
+      "Order was cancelled before completion.")
+}
+
 export default function Account({ user, onSignOut, onClose, onUserUpdate, onSell, notifTick }) {
   const [tab, setTab] = useState("overview")
   const [moreOpen, setMoreOpen] = useState(false)
@@ -37,6 +68,8 @@ export default function Account({ user, onSignOut, onClose, onUserUpdate, onSell
   const [rating, setRating] = useState(null) // the order currently being rated
   const [loading, setLoading] = useState(true)
   const [orderFilter, setOrderFilter] = useState("active")
+  const [abandonedBusy, setAbandonedBusy] = useState(false)
+  const [abandonedError, setAbandonedError] = useState("")
   const scroller = useRef(null)
 
   const loadAll = useCallback(async () => {
@@ -93,17 +126,33 @@ export default function Account({ user, onSignOut, onClose, onUserUpdate, onSell
   const needsCode = seller.filter(o => orderStage(o) === "awaiting_code")
   const legacyUnread = user?._id ? getSellerNotifications(user._id).filter(n => n.status === "unread").length : 0
   void notifTick
-  const visibleSales = seller.filter(o => orderFilter === "all" ? true : orderFilter === "done" ? o.paymentStatus === "released" : o.paymentStatus !== "released")
+  const abandonedOrders = useMemo(() => legacySelling.filter(isAbandonedSellerOrder), [legacySelling])
+  const visibleSales = seller.filter(o => orderFilter === "all" ? true : orderFilter === "done" ? o.paymentStatus === "released" : orderFilter === "abandoned" ? false : o.paymentStatus !== "released")
+  const clearOneAbandoned = async id => {
+    if (abandonedBusy) return
+    setAbandonedBusy(true); setAbandonedError("")
+    try { await dismissAbandonedOrder(id); await loadAll() }
+    catch (e) { setAbandonedError(e.message || "Could not clear this order.") }
+    finally { setAbandonedBusy(false) }
+  }
+  const clearAllAbandoned = async () => {
+    if (abandonedBusy || !abandonedOrders.length) return
+    if (!window.confirm(`Clear ${abandonedOrders.length} abandoned orders and unfinished TEST checkouts from your seller workspace? Transaction records will be preserved. A test checkout that later verifies successfully can reappear as an active order.`)) return
+    setAbandonedBusy(true); setAbandonedError("")
+    try { await dismissAllAbandonedOrders(); await loadAll() }
+    catch (e) { setAbandonedError(e.message || "Could not clear abandoned orders.") }
+    finally { setAbandonedBusy(false) }
+  }
 
   const NAV = [
     { id: "overview", label: "Overview", icon: "home" },
-    { id: "selling", label: "Selling", icon: "store", badge: needsAction.length + needsCode.length },
+    { id: "selling", label: "Orders", icon: "store", badge: needsAction.length + needsCode.length },
     { id: "buying", label: "Purchases", icon: "bag" },
     { id: "listings", label: "Listings", icon: "tag" },
     { id: "payouts", label: "Payouts", icon: "wallet", dot: payout && !payout.configured },
+    { id: "reviews", label: "Reviews", icon: "star" },
     { id: "rentals", label: "Rentals", icon: "calendar" },
-    { id: "services", label: "Services", icon: "tool" },
-    { id: "inbox", label: "Manual orders", icon: "inbox", badge: legacyUnread },
+    { id: "inbox", label: "Notifications", icon: "inbox", badge: legacyUnread },
     { id: "profile", label: "Profile", icon: "user" },
     { id: "security", label: "Security", icon: "shield" },
   ]
@@ -133,10 +182,21 @@ export default function Account({ user, onSignOut, onClose, onUserUpdate, onSell
           {tab === "overview" && <Overview user={user} stats={stats} loading={loading} needsAction={needsAction} needsCode={needsCode} payout={payout} go={go} toRate={pendingReviews.orders} onRate={setRating} reputation={reputation} />}
 
           {tab === "selling" && <div className="ac-stack">
-            <div className="ac-seg" role="tablist">{[["active", "Active"], ["done", "Paid out"], ["all", "All"]].map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={orderFilter === id} className={orderFilter === id ? "on" : ""} onClick={() => setOrderFilter(id)}>{label}</button>)}</div>
-            {loading && !seller.length && [0, 1].map(i => <div key={i} className="ac-card ac-skel" />)}
-            {!loading && visibleSales.length === 0 && <div className="ac-empty"><div className="art"><AIcon name="store" size={30} /></div><h3>{orderFilter === "done" ? "No payouts yet" : "No active orders"}</h3><p>When someone buys from you, the order lands here with everything you need: deliver it yourself or call a rider.</p></div>}
-            {visibleSales.map(o => <SellerOrderCard key={o.orderId} order={o} user={user} onChanged={loadAll} />)}
+            <div className="ac-seg" role="tablist">{[["active", "Active"], ["done", "Paid out"], ["abandoned", `Abandoned${abandonedOrders.length ? ` · ${abandonedOrders.length}` : ""}`], ["all", "All"]].map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={orderFilter === id} className={orderFilter === id ? "on" : ""} onClick={() => { setOrderFilter(id); setAbandonedError("") }}>{label}</button>)}</div>
+            {orderFilter === "abandoned" ? <>
+              <div className="ac-abandoned-head"><div><h3>Abandoned orders</h3><p>Failed or cancelled orders, plus unfinished TEST checkouts. Clearing removes them from this workspace only; transaction records are preserved. A test payment that later verifies successfully can reappear as an active order.</p></div><button type="button" className="ac-btn danger sm" disabled={!abandonedOrders.length || abandonedBusy} onClick={clearAllAbandoned}>{abandonedBusy ? "Clearing…" : "Clear all"}</button></div>
+              {abandonedError && <div role="alert" className="ac-alert">{abandonedError}</div>}
+              {abandonedOrders.length === 0 ? <div className="ac-empty"><div className="art"><AIcon name="inbox" size={30} /></div><h3>No abandoned orders</h3><p>Failed, cancelled and unfinished TEST checkouts that are safe to dismiss will appear here.</p></div> :
+                abandonedOrders.map(o => <article className="ac-card ac-abandoned-order" key={o._id}>
+                  <div className="ac-abandoned-icon"><AIcon name="inbox" size={19} /></div>
+                  <div className="ac-abandoned-copy"><strong>{o.listing?.title || "Order"}</strong><span>{o.buyer?.name || o.payerName || "Buyer"} · {new Date(o.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</span><small>{abandonedReason(o)}</small></div>
+                  <div className="ac-abandoned-meta"><b>{cedi(o.amount)}</b><span className="ac-chip red">{o.environment === "testing" && o.paymentStatus === "pending" ? "Test checkout" : o.paymentStatus === "failed" ? "Payment failed" : "Cancelled / refunded"}</span><button type="button" className="ac-btn ghost sm" disabled={abandonedBusy} onClick={() => clearOneAbandoned(o._id)}>Clear</button></div>
+                </article>)}
+            </> : <>
+              {loading && !seller.length && [0, 1].map(i => <div key={i} className="ac-card ac-skel" />)}
+              {!loading && visibleSales.length === 0 && <div className="ac-empty"><div className="art"><AIcon name="store" size={30} /></div><h3>{orderFilter === "done" ? "No payouts yet" : "No active orders"}</h3><p>When someone buys from you, the order lands here with everything you need: deliver it yourself or call a rider.</p></div>}
+              {visibleSales.map(o => <SellerOrderCard key={o.orderId} order={o} user={user} onChanged={loadAll} />)}
+            </>}
           </div>}
 
           {tab === "buying" && <div className="ac-stack">
@@ -151,6 +211,12 @@ export default function Account({ user, onSignOut, onClose, onUserUpdate, onSell
 
           {tab === "listings" && <ListingsTab listings={listings} setListings={setListings} loading={loading} />}
           {tab === "payouts" && <PayoutsPanel user={user} sellerOrders={allSales} />}
+          {tab === "reviews" && <section className="ac-stack ac-reviews-page">
+            <div className="ac-card"><header className="ac-card-head"><div><h3>Your reputation</h3><p>Feedback buyers have left after completed orders.</p></div>{reputation?.count > 0 && <span className="ac-chip gold"><AIcon name="star" size={13} /> {Number(reputation.average).toFixed(1)} · {reputation.count} reviews</span>}</header>
+              {!reputation?.reviews?.length ? <div className="ac-empty-line">Your reviews will appear here after buyers rate completed orders.</div> :
+                <ul className="ac-reviews">{reputation.reviews.map((r, i) => <li key={r._id || i}><div className="top"><Stars value={r.rating} size={15} /><b>{r.reviewer || "Buyer"}</b>{r.test && <span className="ac-chip amber">Test</span>}<time>{timeAgo(r.createdAt)}</time></div>{r.comment && <p>{r.comment}</p>}{r.tags?.length > 0 && <div className="tags">{r.tags.map(t => <span key={t}>{t}</span>)}</div>}</li>)}</ul>}
+            </div>
+          </section>}
           {tab === "rentals" && <div className="ac-legacy"><ActiveRentals /></div>}
           {tab === "services" && <div className="ac-legacy"><ActiveServices /></div>}
           {tab === "inbox" && <div className="ac-legacy"><NotificationsTab user={user} onSaleComplete={loadAll} /></div>}
