@@ -884,7 +884,7 @@ function App() {
             setShowAuth(false)
             connectSellerSocket(userData._id)
             if (authCallback) {
-              authCallback()
+              authCallback(userData)
               setAuthCallback(null)
             }
           }}
@@ -914,8 +914,9 @@ function App() {
         <SellListing
           user={user}
           onRequestAuth={cb => {
+            // Keep SellListing mounted beneath the auth overlay so its form state
+            // and the pending publish callback survive sign-in/sign-up.
             setAuthCallback(() => cb)
-            setShowSell(false)
             setShowAuth(true)
           }}
           onClose={() => {
