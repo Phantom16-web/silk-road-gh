@@ -1,0 +1,87 @@
+/* Silk Road GH — Seller Studio visual hierarchy */
+.ac-root{
+  --studio-bg:#090a0b;--studio-panel:#111315;--studio-panel-2:#151718;
+  --studio-line:#292b2d;--studio-gold:#c7a66d;--studio-gold-soft:#9b835a;
+  --studio-ivory:#f1eee7;--studio-muted:#96938b;
+  background:var(--studio-bg)!important;color:var(--studio-ivory)!important;
+}
+.ac-rail{background:#0d0f10!important;border-right:1px solid var(--studio-line)!important}
+.ac-brand .mark{background:#c7a66d!important;color:#17130d!important;box-shadow:none!important}
+.ac-brand b,.ac-top-title h1{color:var(--studio-ivory)!important;letter-spacing:-.035em}
+.ac-me,.ac-rail nav button,.ac-signout{border-color:transparent!important}
+.ac-rail nav button{color:#a6a39b!important;transition:background .18s,color .18s}
+.ac-rail nav button:hover{background:#191b1c!important;color:#f1eee7!important}
+.ac-rail nav button.on{background:#1b1a17!important;color:#e0c18b!important;border:1px solid #4b402d!important}
+.ac-rail nav button.on:before{background:var(--studio-gold)!important}
+.ac-main{background:var(--studio-bg)!important}
+.ac-top{background:#0b0c0def!important;border-bottom:1px solid var(--studio-line)!important;backdrop-filter:blur(16px)}
+.ac-top-title span,.ac-me small{color:var(--studio-muted)!important}
+.ac-sellbtn,.ac-btn.primary{background:var(--studio-gold)!important;color:#17130d!important;border:1px solid var(--studio-gold)!important;box-shadow:none!important}
+.ac-card,.ac-kpi,.ac-hero{background:#121415!important;border:1px solid #292c2e!important;box-shadow:none!important}
+.ac-card{border-radius:16px!important}
+.ac-card-head h3,.ac-empty h3,.ac-rental-title b{color:#f1eee7!important}
+.ac-card-head p,.ac-empty p,.ac-rental-title small{color:#96938b!important}
+.ac-hero{position:relative;overflow:hidden;background:#121415!important;border-color:#303234!important}
+.ac-hero .glow{display:none!important}
+.ac-hero h2{color:#f3efe7!important;letter-spacing:-.045em}
+.ac-hero p,.ac-hero-total small,.ac-hero-total span{color:#aaa69d!important}
+.ac-hero-total b{color:#e1c48f!important}
+.ac-kpi{border-radius:14px!important}
+.ac-kpi small{color:#a5a198!important}
+.ac-kpi b{color:#f1eee7!important}
+/* Keep KPI accents quiet: status is carried by labels, not competing colours. */
+.ac-kpi .ic,.ac-kpi.tone-green .ic,.ac-kpi.tone-blue .ic,.ac-kpi.tone-gold .ic{background:#1b1d1e!important;color:#c7a66d!important;border:1px solid #343638!important}
+.ac-chip{background:#1a1c1d!important;border:1px solid #343638!important;color:#c9c5bc!important}
+.ac-chip.gold{background:#282319!important;border-color:#51432d!important;color:#d9bd89!important}
+.ac-chip.green,.ac-chip.blue,.ac-chip.amber{background:#1a1c1d!important;border-color:#343638!important;color:#c9c5bc!important}
+.ac-chip.red{background:#25191a!important;border-color:#503033!important;color:#d6a1a1!important}
+.ac-seg{background:#0d0f10!important;border:1px solid #292c2d!important;border-radius:11px!important;padding:4px!important}
+.ac-seg button{color:#aaa69d!important}
+.ac-seg button.on{background:#24211b!important;color:#e1c48f!important;box-shadow:inset 0 0 0 1px #665337!important}
+.ac-btn.ghost{background:#181a1b!important;border-color:#343738!important;color:#ddd8ce!important}
+.ac-btn.danger{background:#25191a!important;border-color:#503033!important;color:#d6a1a1!important}
+.ac-input{background:#0d0f10!important;border-color:#343738!important;color:#f1eee7!important}
+.ac-empty{background:#121415!important;border:1px dashed #343638!important;border-radius:16px!important}
+.ac-empty .art{color:#c7a66d!important;background:#1b1a17!important}
+.ac-tabbar{background:#0e1011f5!important;border-top:1px solid #2b2e2f!important;backdrop-filter:blur(18px)}
+.ac-tabbar button{color:#918e86!important}
+.ac-tabbar button.on{color:#e1c48f!important}
+.ac-tabbar button.on svg{filter:none!important}
+.ac-abandoned-head,.ac-rentals-intro{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;padding:2px 2px 4px}
+.ac-abandoned-head h3,.ac-rentals-intro h3{margin:0 0 5px;color:#f0ede6;font-size:16px;letter-spacing:-.02em}
+.ac-abandoned-head p,.ac-rentals-intro p{margin:0;max-width:620px;color:#96938b;font-size:12px;line-height:1.65}
+.ac-abandoned-order{display:grid;grid-template-columns:42px minmax(0,1fr) auto;align-items:center;gap:14px;padding:16px}
+.ac-abandoned-icon{width:42px;height:42px;display:grid;place-items:center;border-radius:12px;background:#1b1a17;border:1px solid #403725;color:#c7a66d}
+.ac-abandoned-copy{min-width:0;display:flex;flex-direction:column;gap:4px}
+.ac-abandoned-copy strong{font-size:14px;color:#f0ede6}
+.ac-abandoned-copy span{font-size:11px;color:#918e86}
+.ac-abandoned-copy small{font-size:12px;color:#aaa69d;line-height:1.5;overflow-wrap:anywhere}
+.ac-abandoned-meta{display:flex;align-items:flex-end;gap:7px;flex-direction:column}
+.ac-abandoned-meta>b{font-size:14px;color:#f0ede6;font-variant-numeric:tabular-nums}
+.ac-rental-card{overflow:hidden}
+.ac-rental-summary{width:100%;display:flex;align-items:center;gap:12px;text-align:left;padding:15px;background:transparent;border:0;color:inherit;cursor:pointer}
+.ac-rental-mark{width:39px;height:39px;display:grid;place-items:center;flex:none;border-radius:12px;background:#1b1a17;border:1px solid #403725;color:#d9bd89;font-weight:800}
+.ac-rental-title{display:flex;flex:1;min-width:0;flex-direction:column;gap:4px}
+.ac-rental-title b{font-size:13px}
+.ac-rental-title small{font-size:11px}
+.ac-rental-chevron{color:#c7a66d;font-size:20px}
+.ac-rental-detail{padding:0 16px 16px 66px;display:grid;gap:12px}
+.ac-rental-facts{display:flex;flex-wrap:wrap;gap:8px 18px;color:#9e9a91;font-size:11px}
+.ac-rental-facts span{display:flex;gap:6px}
+.ac-rental-facts b{color:#d8c8a8;font-weight:700}
+.ac-rental-warning{margin:0;padding:10px 12px;border:1px solid #684143;border-radius:10px;background:#25191a;color:#d6a1a1;font-size:12px;line-height:1.5}
+.ac-rental-dispute{display:grid;gap:9px}
+.ac-rental-dispute textarea{width:100%;box-sizing:border-box;padding:11px 12px;border-radius:10px;background:#0c0e0f;border:1px solid #373a3b;color:#f1eee7;font:inherit;font-size:13px;resize:vertical}
+.ac-rental-dispute>div{display:flex;justify-content:flex-end;gap:8px}
+.ac-link.danger{color:#d6a1a1!important}
+@media(max-width:760px){
+  .ac-root{padding-bottom:calc(64px + env(safe-area-inset-bottom,0px))}
+  .ac-abandoned-head{align-items:stretch;flex-direction:column}
+  .ac-abandoned-head>.ac-btn{align-self:flex-start}
+  .ac-abandoned-order{grid-template-columns:36px minmax(0,1fr);gap:10px;padding:13px}
+  .ac-abandoned-icon{width:36px;height:36px}
+  .ac-abandoned-meta{grid-column:2;align-items:flex-start;flex-direction:row;flex-wrap:wrap}
+  .ac-rental-summary{flex-wrap:wrap}
+  .ac-rental-summary>.ac-chip{margin-left:51px}
+  .ac-rental-detail{padding:0 13px 14px}
+}
