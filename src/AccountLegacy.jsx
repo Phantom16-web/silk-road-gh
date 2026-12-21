@@ -3,7 +3,7 @@ import { scopedKey } from "./sessionGuard"
 import { useState, useEffect, useRef } from "react"
 import SellerCommissionNotices from "./SellerCommissionNotices"
 import SellerRiderIdentitySlot from "./SellerRiderIdentitySlot"
-import { updateProfile, changePassword, deleteAccount, getMyOrders, getSellingOrders, getMyListings, updateListing, deleteListing } from "./api"
+import { updateProfile, changePassword, deleteAccount, getMyOrders, getSellingOrders, getMyListings, updateListing, deleteListing, getMyRentals, updateRentalBooking } from "./api"
 import { getOrders, updateOrder, getSellerNotifications, markAllNotificationsRead } from "./OrderTracker"
 
 const API_URL    = import.meta.env.VITE_API_URL || "http://localhost:5000/api"
@@ -90,67 +90,87 @@ export function GroupedSellerConfirmations({onConfirmed}) {
   </section>
 }
 
-// ── Active Rentals ─────────────────────────────────────────────────────────────
+// ── Active Rentals — live backend lifecycle, never browser-local orders ─────────
 export function ActiveRentals() {
-  const [rentals, setRentals]       = useState(() => {
-    try { return Object.values(getOrders()).filter(o => o.type === "rent" && !o.lenderConfirmed) }
-    catch { return [] }
-  })
+  const [rentals, setRentals] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [busyId, setBusyId] = useState("")
+  const [error, setError] = useState("")
   const [expandedId, setExpandedId] = useState(null)
+  const [disputeId, setDisputeId] = useState("")
+  const [disputeReason, setDisputeReason] = useState("")
 
-  const confirm = (id, isDamaged) => {
-    updateOrder(id, { lenderConfirmed: true, damaged: isDamaged, expiresAt: Date.now() })
-    setRentals(r => r.filter(x => x.id !== id))
+  const load = async () => {
+    setLoading(true)
+    setError("")
+    try { setRentals(await getMyRentals()) }
+    catch (e) { setError(e.message || "Could not load rentals.") }
+    finally { setLoading(false) }
+  }
+  useEffect(() => { load() }, [])
+
+  const act = async (booking, action) => {
+    if (busyId) return
+    let body = {}
+    if (action === "dispute") {
+      const reason = disputeReason.trim()
+      if (reason.length < 10) { setError("Please explain the issue in at least 10 characters."); return }
+      body = { reason }
+    }
+    setBusyId(String(booking._id)); setError("")
+    try {
+      await updateRentalBooking(booking._id, action, body)
+      setDisputeId(""); setDisputeReason("")
+      await load()
+    } catch (e) { setError(e.message || "Rental update failed.") }
+    finally { setBusyId("") }
   }
 
-  if (!rentals.length) return (
-    <div style={{ background: "#141414", borderRadius: "14px", padding: "40px 24px", border: "1px solid #1e1e1e", textAlign: "center", color: "#444", fontSize: "13px" }}>
-      <div style={{ fontSize: "28px", marginBottom: "10px" }}>📦</div>No active rentals.
-    </div>
-  )
+  const labels = {
+    awaiting_handover: "Awaiting owner handover",
+    handed_over: "Handed over · renter action needed",
+    in_use: "Rental in progress",
+    return_requested: "Return requested",
+    returned: "Returned",
+    disputed: "Under dispute",
+  }
 
-  return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-      {rentals.map(r => {
-        const tl   = (r.rentalTimerEnd || 0) - Date.now()
-        const d    = Math.max(0, Math.floor(tl / 86400000))
-        const h    = Math.max(0, Math.floor((tl % 86400000) / 3600000))
-        const near = tl > 0 && tl < 86400000
-        const exp  = tl <= 0
-        const open = expandedId === r.id
-        return (
-          <div key={r.id} style={{ background: "#141414", borderRadius: "14px", border: `1px solid ${near ? "#92400e" : exp ? "#7f1d1d" : "#1e1e1e"}`, overflow: "hidden" }}>
-            <div style={{ padding: "16px 18px", display: "flex", alignItems: "center", gap: "12px", cursor: "pointer" }} onClick={() => setExpandedId(open ? null : r.id)}>
-              <div style={{ flex: 1 }}>
-                <div style={{ fontSize: "14px", fontWeight: "600", color: "#f0ede8", marginBottom: "3px" }}>{r.item?.title || "Rental Item"}</div>
-                <div style={{ fontSize: "12px", color: "#555" }}>ID: <span style={{ color: "#c8a97e", fontFamily: "monospace" }}>{r.id}</span></div>
-              </div>
-              {exp  ? <span style={{ fontSize: "11px", fontWeight: "700", background: "#7f1d1d22", color: "#fca5a5", border: "1px solid #7f1d1d", padding: "3px 10px", borderRadius: "20px" }}>⏰ Expired</span>
-              : near ? <span style={{ fontSize: "11px", fontWeight: "700", background: "#78350f22", color: "#fcd34d", border: "1px solid #92400e", padding: "3px 10px", borderRadius: "20px" }}>⚠️ {h}h left</span>
-              :        <span style={{ fontSize: "11px", fontWeight: "700", background: "#064e3b22", color: "#6ee7b7", border: "1px solid #065f46", padding: "3px 10px", borderRadius: "20px" }}>{d}d {h}h</span>}
-            </div>
-            {open && (
-              <div style={{ padding: "0 18px 18px", borderTop: "1px solid #1e1e1e", display: "flex", flexDirection: "column", gap: "12px" }}>
-                <div style={{ paddingTop: "14px", background: "#0d0d0d", borderRadius: "10px", padding: "14px", fontSize: "13px", display: "flex", flexDirection: "column", gap: "7px" }}>
-                  <div>📅 Duration: <span style={{ color: "#c8a97e", fontWeight: "700" }}>{r.days} day{r.days > 1 ? "s" : ""}</span></div>
-                  <div>💰 You receive: <span style={{ color: "#c8a97e", fontWeight: "700" }}>₵{r.lenderGets || r.rentalCost}</span></div>
-                  {r.depositAmount > 0 && <div>🔒 Deposit: <span style={{ color: "#fcd34d" }}>₵{r.depositAmount}</span></div>}
-                  {r.renterConfirmed
-                    ? <div style={{ background: "#064e3b18", border: "1px solid #065f46", borderRadius: "8px", padding: "8px 12px", color: "#6ee7b7", fontSize: "12px" }}>✅ Renter confirmed return</div>
-                    : <div style={{ background: "#1a1a1a", border: "1px solid #222", borderRadius: "8px", padding: "8px 12px", color: "#555", fontSize: "12px" }}>⏳ Renter hasn't confirmed yet</div>}
-                </div>
-                <div style={{ fontSize: "13px", color: "#666" }}>Was the item returned in good condition?</div>
-                <div style={{ display: "flex", gap: "10px" }}>
-                  <button onClick={() => confirm(r.id, false)} style={{ flex: 1, background: "#064e3b", border: "1px solid #065f46", color: "#6ee7b7", padding: "12px", borderRadius: "10px", fontWeight: "700", cursor: "pointer", fontFamily: "inherit" }}>✅ No Damage</button>
-                  <button onClick={() => confirm(r.id, true)}  style={{ flex: 1, background: "#7f1d1d18", border: "1px solid #7f1d1d", color: "#fca5a5", padding: "12px", borderRadius: "10px", fontWeight: "700", cursor: "pointer", fontFamily: "inherit" }}>⚠️ Damaged</button>
-                </div>
-              </div>
-            )}
-          </div>
-        )
+  if (loading) return <div className="ac-empty"><div className="art">◷</div><h3>Loading rentals</h3><p>Checking your active rental agreements…</p></div>
+  return <div className="ac-stack">
+    {error && <div role="alert" className="ac-alert">{error}</div>}
+    <div className="ac-rentals-intro"><div><h3>Rental agreements</h3><p>Live records shared by the renter and item owner. Actions update both accounts.</p></div><button type="button" className="ac-btn ghost sm" onClick={load} disabled={!!busyId}>Refresh</button></div>
+    {rentals.length === 0 ? <div className="ac-empty"><div className="art">⌂</div><h3>No rental activity yet</h3><p>Confirmed rentals will appear here once payment is verified and the rental is activated.</p></div> :
+      rentals.map(r => {
+        const owner = r.viewerRole === "owner"
+        const status = r.status || "awaiting_handover"
+        const open = expandedId === String(r._id)
+        const item = r.listing?.title || "Rental item"
+        const action = owner && status === "awaiting_handover" ? "handover"
+          : !owner && status === "handed_over" ? "receive"
+          : !owner && status === "in_use" ? "request-return"
+          : owner && status === "return_requested" ? "confirm-return" : null
+        const actionLabel = ({ handover: "Confirm item handover", receive: "Confirm item received", "request-return": "Request return", "confirm-return": "Confirm returned item" })[action]
+        return <article className="ac-card ac-rental-card" key={r._id}>
+          <button type="button" className="ac-rental-summary" onClick={() => setExpandedId(open ? null : String(r._id))}>
+            <span className="ac-rental-mark">R</span>
+            <span className="ac-rental-title"><b>{item}</b><small>{owner ? "You are the item owner" : "You are the renter"} · {r.rentalDays} day{Number(r.rentalDays) === 1 ? "" : "s"}</small></span>
+            <span className={`ac-chip ${status === "disputed" ? "red" : status === "returned" ? "green" : "gold"}`}>{labels[status] || status}</span>
+            <span className="ac-rental-chevron">{open ? "−" : "+"}</span>
+          </button>
+          {open && <div className="ac-rental-detail">
+            <div className="ac-rental-facts"><span>Rental amount <b>₵{Number(r.rentalAmount || 0).toFixed(2)}</b></span><span>Started <b>{r.createdAt ? new Date(r.createdAt).toLocaleDateString() : "—"}</b></span>{r.dueAt && <span>Due <b>{new Date(r.dueAt).toLocaleDateString()}</b></span>}</div>
+            {status === "disputed" && <p className="ac-rental-warning">This rental is under dispute. Further lifecycle actions are locked while it is reviewed.</p>}
+            {action && <button type="button" className="ac-btn primary" disabled={busyId === String(r._id)} onClick={() => act(r, action)}>{busyId === String(r._id) ? "Updating…" : actionLabel}</button>}
+            {["handed_over", "in_use", "return_requested"].includes(status) && <div className="ac-rental-dispute">
+              {disputeId === String(r._id) ? <>
+                <textarea value={disputeReason} onChange={e => setDisputeReason(e.target.value)} placeholder="Describe the issue (at least 10 characters)" rows={3} />
+                <div><button type="button" className="ac-btn ghost sm" onClick={() => { setDisputeId(""); setDisputeReason("") }}>Cancel</button><button type="button" className="ac-btn danger sm" disabled={busyId === String(r._id)} onClick={() => act(r, "dispute")}>Submit dispute</button></div>
+              </> : <button type="button" className="ac-link danger" onClick={() => { setDisputeId(String(r._id)); setDisputeReason("") }}>Report a rental problem</button>}
+            </div>}
+          </div>}
+        </article>
       })}
-    </div>
-  )
+  </div>
 }
 
 // ── Active Services ────────────────────────────────────────────────────────────
