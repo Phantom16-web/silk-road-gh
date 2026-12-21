@@ -170,3 +170,42 @@ export const getRiders = async () => {
   const res = await fetch(`${BASE_URL}/riders`)
   return res.json()
 }
+
+// ── SELLER ORDER CLEANUP (soft-dismiss; financial records remain intact) ────────
+export const dismissAbandonedOrder = async (orderId) => {
+  const res = await fetch(`${BASE_URL}/orders/${encodeURIComponent(orderId)}/dismiss-abandoned`, {
+    method: "POST",
+    headers: getHeaders(),
+  })
+  const data = await res.json()
+  if (!res.ok) throw new Error(data.message || "Could not clear this abandoned order.")
+  return data
+}
+
+export const dismissAllAbandonedOrders = async () => {
+  const res = await fetch(`${BASE_URL}/orders/dismiss-abandoned`, {
+    method: "POST",
+    headers: getHeaders(),
+  })
+  const data = await res.json()
+  if (!res.ok) throw new Error(data.message || "Could not clear abandoned orders.")
+  return data
+}
+
+export const getMyRentals = async () => {
+  const res = await fetch(`${BASE_URL}/rentals/mine`, { headers: getHeaders() })
+  const data = await res.json()
+  if (!res.ok) throw new Error(data.message || "Could not load rentals.")
+  return Array.isArray(data.bookings) ? data.bookings : []
+}
+
+export const updateRentalBooking = async (bookingId, action, body = {}) => {
+  const res = await fetch(`${BASE_URL}/rentals/${encodeURIComponent(bookingId)}/${encodeURIComponent(action)}`, {
+    method: "POST",
+    headers: getHeaders(),
+    body: JSON.stringify(body),
+  })
+  const data = await res.json()
+  if (!res.ok) throw new Error(data.message || "Could not update rental.")
+  return data
+}
