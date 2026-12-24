@@ -131,9 +131,9 @@ export default function PublishedServiceRequests({ initialListing = null }) {
     <div className="ps-toolbar">
       <div><span className="ps-kicker">THE SERVICE DIRECTORY</span><h3>Find a service</h3><p>Browse what is already offered by people in your community.</p></div>
       <div className="ps-tabs">
-        <button className={tab === "browse" ? "active" : ""} onClick={() => { setSelected(null); setTab("browse") }}>Explore services</button>
-        <button className={tab === "buyer" ? "active" : ""} onClick={() => { setSelected(null); loadMine("buyer") }}>My requests</button>
-        <button className={tab === "provider" ? "active" : ""} onClick={() => { setSelected(null); loadMine("provider") }}>Provider inbox</button>
+        <button type="button" className={tab === "browse" ? "active" : ""} onClick={() => { setSelected(null); setTab("browse") }}>Explore services</button>
+        <button type="button" className={tab === "buyer" ? "active" : ""} onClick={() => { setSelected(null); loadMine("buyer") }}>My requests</button>
+        <button type="button" className={tab === "provider" ? "active" : ""} onClick={() => { setSelected(null); loadMine("provider") }}>Provider inbox</button>
       </div>
     </div>
     {error && <p className="ps-alert error" role="alert">{error}</p>}
@@ -143,7 +143,7 @@ export default function PublishedServiceRequests({ initialListing = null }) {
       <div className="ps-categories">{CATEGORIES.map(item => <button key={item} className={category === item ? "active" : ""} onClick={() => setCategory(item)}>{item}</button>)}</div>
       {loading ? <div className="ps-empty">Loading available services…</div> : filtered.length ? <div className="ps-grid">{filtered.map(item => <article className="ps-card" key={item._id}>
         <div className="ps-card-image">{item.image && <img src={item.image} alt={item.title} loading="lazy"/>}<span>{item.category}</span></div>
-        <div className="ps-card-body"><h4>{item.title}</h4><p>{item.desc}</p><div className="ps-card-foot"><b>GH₵ {Number(item.price || 0).toLocaleString("en-GH")}</b><span>{item.serviceDelivery === "online" ? "Online" : "In person"}</span></div><button onClick={() => setSelected(item)}>Request this service <span>↗</span></button></div>
+        <div className="ps-card-body"><h4>{item.title}</h4><p>{item.desc}</p><div className="ps-card-foot"><b>GH₵ {Number(item.price || 0).toLocaleString("en-GH")}</b><span>{item.serviceDelivery === "online" ? "Online" : "In person"}</span></div><button type="button" onClick={() => setSelected(item)}>Request this service <span>↗</span></button></div>
       </article>)}</div> : <div className="ps-empty"><strong>No services found in this category.</strong><span>Try another category or post a general request.</span></div>}
     </>}
 
