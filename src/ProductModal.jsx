@@ -17,9 +17,12 @@ function ProductModal({ item, onClose, onCart, toUSD, isFav = false, onToggleFav
   const [expanded, setExpanded] = useState(false)
   const [added, setAdded] = useState(false)
   const [note, setNote] = useState("")
+  const [activeImage, setActiveImage] = useState(0)
   const [reviews, setReviews] = useState(null)
   const closeRef = useRef(null)
   const sellerId = item?.seller?._id
+
+  useEffect(() => { setActiveImage(0); setZoom(null) }, [item?._id])
 
   useEffect(() => {
     if (!sellerId) return undefined
@@ -43,7 +46,8 @@ function ProductModal({ item, onClose, onCart, toUSD, isFav = false, onToggleFav
   const isDbItem = !!item._id
   const sellerName = (isDbItem ? item.seller?.name : item.seller) || "Silk Road seller"
   const university = isDbItem ? item.seller?.university : item.university
-  const itemImage = item.image || `https://picsum.photos/seed/${item.id || item._id || "silkroad"}/900/700`
+  const galleryImages = (Array.isArray(item.images) ? item.images.map(entry => typeof entry === "string" ? entry : entry?.url).filter(Boolean) : [])
+  const itemImage = galleryImages[activeImage] || item.image || `https://picsum.photos/seed/${item.id || item._id || "silkroad"}/900/700`
   const delivery = Array.isArray(item.delivery) ? item.delivery : []
   const isRent = item.type === "rent"
   const price = Number(isRent ? item.dailyRate : item.price) || Number(item.price) || Number(item.dailyRate) || 0
@@ -92,6 +96,9 @@ function ProductModal({ item, onClose, onCart, toUSD, isFav = false, onToggleFav
             <span className="pm-badge">{isRent ? "For rent" : item.type === "service" ? "Service" : item.category || "For sale"}</span>
           </div>
           {!zoom && <span className="pm-hint"><AIcon name="search" size={13} />Tap to zoom</span>}
+          {galleryImages.length > 1 && !zoom && <div className="pm-gallery" onClick={e => e.stopPropagation()}>
+            {galleryImages.slice(0, 5).map((src, index) => <button type="button" key={`${src}-${index}`} className={activeImage === index ? "on" : ""} onClick={() => setActiveImage(index)} aria-label={`Show listing photo ${index + 1}`}><img src={src} alt="" loading="lazy"/></button>)}
+          </div>}
         </div>
 
         <div className="pm-col">
@@ -116,7 +123,7 @@ function ProductModal({ item, onClose, onCart, toUSD, isFav = false, onToggleFav
               </div>
 
               <div className="pm-seller">
-                <span className="av" aria-hidden="true">{String(sellerName).charAt(0).toUpperCase()}</span>
+                {item.seller?.profileImage ? <img className="av" src={item.seller.profileImage} alt="" aria-hidden="true" style={{ objectFit: "cover" }} /> : <span className="av" aria-hidden="true">{String(sellerName).charAt(0).toUpperCase()}</span>}
                 <div><b>{sellerName}</b><small>{university ? <><AIcon name="graduation" size={13} />{university}</> : "Silk Road seller"}</small></div>
                 {rating > 0 && <span className="stars" aria-label={`Rated ${rating} out of 5`}><AIcon name="star" size={14} stroke={1.5} />{Number(rating).toFixed(1)}{reviewCount > 0 && <small>({reviewCount})</small>}</span>}
               </div>
