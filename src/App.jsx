@@ -27,7 +27,7 @@ import AdvancedSearch from "./AdvancedSearch"
 import { useRoute, navigate, listingPath, goBackOrHome } from "./router"
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000/api"
 const SECTION_LABEL = { buy: "🛒 Buy Products", rent: "📦 Rent Items", service: "🛠️ Request Service" }
-const SECTION_COLOR = { buy: "#c8a97e", rent: "#93c5fd", service: "#6ee7b7" }
+const SECTION_COLOR = { buy: "#c8a97e", rent: "#93c5fd", service: "#c8a97e" }
 const PAGE_SIZE = 16
 const DEFAULT_SITE_SETTINGS = {
   contactPhone:    "054 388 3608",
@@ -188,7 +188,7 @@ function AccountIdentity({ user, onClick }) {
   const firstName = name.split(/\s+/)[0]
   return (
     <button type="button" className="sr-me" onClick={onClick} title={`Signed in as ${name}`} aria-label={`Signed in as ${name}. Open your account`}>
-      <span className="av" aria-hidden="true">{firstName.charAt(0).toUpperCase() || "S"}</span>
+      {user.profileImage ? <img className="av" src={user.profileImage} alt="" aria-hidden="true" style={{ objectFit: "cover" }} /> : <span className="av" aria-hidden="true">{firstName.charAt(0).toUpperCase() || "S"}</span>}
       <span className="tx"><small>Signed in</small><b>{firstName}</b></span>
       <AIcon name="chevron" size={16} />
     </button>
@@ -419,6 +419,8 @@ function App() {
     setSelectedSearchListing(null)
     if (route.name !== "home") navigate("/", { replace: true })
     setActivePage(page)
+    // Category changes start at the top; internal tabs within a category do not.
+    window.scrollTo(0, 0)
   }
   const openSearchResults = () => {
     const text = searchQuery.trim()
@@ -819,7 +821,7 @@ function App() {
           </div>
         )}
         {activePage === "rent" && <RentItems key={`rent-${pageEpoch}`} rate={rate} initialListing={selectedSearchListing?.type === "rent" ? selectedSearchListing : null} />}
-        {activePage === "service" && <RequestService key={`service-${pageEpoch}`} rate={rate} initialListing={selectedSearchListing?.type === "service" ? selectedSearchListing : null} />}
+        {activePage === "service" && <RequestService key={`service-${pageEpoch}`} rate={rate} user={user} onSignIn={() => setShowAuth(true)} initialListing={selectedSearchListing?.type === "service" ? selectedSearchListing : null} />}
       </div>
       <Footer onOpen={setFooterModal} siteSettings={siteSettings} />
       <FooterModal
