@@ -251,6 +251,7 @@ export default function SellListing({ user, onRequestAuth, onClose }) {
     photos: [],
     title: "",
     price: "",
+    stockQuantity: "1",
     category: "",
     desc: "",
     condition: "",
@@ -383,6 +384,9 @@ export default function SellListing({ user, onRequestAuth, onClose }) {
       if (!form.price || Number(form.price) <= 0) {
         nextErrors.price = "Please enter a valid price."
       }
+      if (!Number.isInteger(Number(form.stockQuantity)) || Number(form.stockQuantity) < 1 || Number(form.stockQuantity) > 100000) {
+        nextErrors.stockQuantity = "Enter a whole stock quantity from 1 to 100,000."
+      }
 
       if (!form.category) {
         nextErrors.category = "Please select a category."
@@ -439,6 +443,9 @@ export default function SellListing({ user, onRequestAuth, onClose }) {
     if (listingType === "service") {
       if (!form.price || Number(form.price) <= 0) {
         nextErrors.price = "Please enter a valid price."
+      }
+      if (!Number.isInteger(Number(form.stockQuantity)) || Number(form.stockQuantity) < 1 || Number(form.stockQuantity) > 100000) {
+        nextErrors.stockQuantity = "Enter a whole stock quantity from 1 to 100,000."
       }
 
       if (!form.category) {
@@ -518,6 +525,7 @@ export default function SellListing({ user, onRequestAuth, onClose }) {
 
         ...(listingType === "product" && {
           price: Number(form.price),
+          stockQuantity: Number(form.stockQuantity),
           condition: form.condition,
           delivery: form.delivery,
         }),
@@ -936,6 +944,24 @@ export default function SellListing({ user, onRequestAuth, onClose }) {
                   )}
 
                   <ErrorMsg field="price" />
+                </div>
+              )}
+
+              {listingType === "product" && (
+                <div>
+                  <SectionLabel>Available stock</SectionLabel>
+                  <input
+                    type="number"
+                    min="1"
+                    max="100000"
+                    step="1"
+                    value={form.stockQuantity}
+                    onChange={event => update("stockQuantity", event.target.value)}
+                    style={inputStyle("stockQuantity")}
+                    placeholder="How many units do you have?"
+                  />
+                  <ErrorMsg field="stockQuantity" />
+                  <p style={{ color: "#8e877b", fontSize: 11, lineHeight: 1.5, marginTop: 6 }}>Checkout will stop when the available quantity is exhausted.</p>
                 </div>
               )}
 
