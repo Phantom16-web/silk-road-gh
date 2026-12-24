@@ -50,3 +50,14 @@
 .rs-signin{border:1px solid #3b3224;border-radius:13px;padding:25px;background:linear-gradient(130deg,#1b1914,#11110f);max-width:620px}
 .rs-signin h3{font:600 22px Georgia,serif;color:#eee8dd;margin:0 0 8px}
 .rs-signin p{font-size:12px;color:#968e81;line-height:1.6;margin:0 0 16px}
+
+
+/* Accessibility contrast pass */
+.rs-page{color:#f5f1e9}
+.rs-hero-copy>p,.rs-intro-row p,.rs-section-heading p{color:#c2baad}
+.rs-trust-line{color:#b7ad9e}.rs-section-index{color:#b6a88f}
+.rs-how-footnote{color:#b4ab9d}.rs-how-steps p{color:#c0b8ac}
+.rs-signin p{color:#c4bcaf}
+.rs-mode-switch button{color:#d0c8bb}.rs-mode-switch button:focus-visible,.rs-button:focus-visible{outline:2px solid #e2c58e;outline-offset:3px}
+.rs-mode-switch button.active{color:#17130d}
+.rs-button.secondary{color:#f4eee4;background:#191815}
