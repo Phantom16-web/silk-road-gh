@@ -290,7 +290,7 @@ function ListingsTab({ listings, setListings, loading }) {
   const [draft, setDraft] = useState({})
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState("")
-  const open = l => { setEditing(l); setError(""); setDraft({ title: l.title || "", desc: l.desc || "", category: l.category || "", price: l.price ?? "", dailyRate: l.dailyRate ?? "", maxDays: l.maxDays ?? "", condition: l.condition || "", contactDetail: l.contactDetail || "", contactNote: l.contactNote || "" }) }
+  const open = l => { setEditing(l); setError(""); setDraft({ title: l.title || "", desc: l.desc || "", category: l.category || "", price: l.price ?? "", stockQuantity: l.stockQuantity ?? 1, dailyRate: l.dailyRate ?? "", maxDays: l.maxDays ?? "", condition: l.condition || "", contactDetail: l.contactDetail || "", contactNote: l.contactNote || "" }) }
   const set = k => e => setDraft(d => ({ ...d, [k]: e.target.value }))
   const save = async e => {
     e.preventDefault()
@@ -301,7 +301,10 @@ function ListingsTab({ listings, setListings, loading }) {
       if (!(Number(draft.dailyRate) > 0) || !Number.isInteger(Number(draft.maxDays)) || !(Number(draft.maxDays) > 0)) { setError("Enter a positive daily rate and a whole number of maximum days."); return }
       payload.dailyRate = Number(draft.dailyRate); payload.maxDays = Number(draft.maxDays)
     } else { if (!(Number(draft.price) > 0)) { setError("Enter a price greater than zero."); return } payload.price = Number(draft.price) }
-    if (editing.type === "product") payload.condition = draft.condition
+    if (editing.type === "product") {
+      if (!Number.isInteger(Number(draft.stockQuantity)) || Number(draft.stockQuantity) < 0 || Number(draft.stockQuantity) > 100000) { setError("Stock must be a whole number from 0 to 100,000."); return }
+      payload.condition = draft.condition; payload.stockQuantity = Number(draft.stockQuantity)
+    }
     if (editing.type === "service") { payload.contactDetail = draft.contactDetail; payload.contactNote = draft.contactNote }
     setSaving(true); setError("")
     try {
@@ -331,7 +334,7 @@ function ListingsTab({ listings, setListings, loading }) {
           <label className="ac-field"><span>Category</span><input className="ac-input" value={draft.category} onChange={set("category")} /></label>
           {editing.type === "rent" ? <div className="ac-row"><label className="ac-field"><span>Daily rate (GH₵)</span><input className="ac-input" type="number" min="0" step="0.01" value={draft.dailyRate} onChange={set("dailyRate")} /></label><label className="ac-field"><span>Max days</span><input className="ac-input" type="number" min="1" step="1" value={draft.maxDays} onChange={set("maxDays")} /></label></div>
             : <label className="ac-field"><span>Price (GH₵)</span><input className="ac-input" type="number" min="0" step="0.01" value={draft.price} onChange={set("price")} /></label>}
-          {editing.type === "product" && <label className="ac-field"><span>Condition</span><input className="ac-input" value={draft.condition} onChange={set("condition")} /></label>}
+          {editing.type === "product" && <><label className="ac-field"><span>Condition</span><input className="ac-input" value={draft.condition} onChange={set("condition")} /></label><label className="ac-field"><span>Available stock</span><input className="ac-input" type="number" min="0" max="100000" step="1" value={draft.stockQuantity} onChange={set("stockQuantity")} /></label></>}
           {editing.type === "service" && <><label className="ac-field"><span>Contact detail</span><input className="ac-input" value={draft.contactDetail} onChange={set("contactDetail")} /></label><label className="ac-field"><span>Note to buyers</span><input className="ac-input" value={draft.contactNote} onChange={set("contactNote")} /></label></>}
           {error && <div role="alert" className="ac-alert">{error}</div>}
         </div>
