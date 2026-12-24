@@ -6,7 +6,6 @@ import {
 } from "./api"
 import "./GeneralRequests.css"
 
-const CATEGORIES = ["All", "Academic", "Creative", "Technology", "Campus & home", "Personal", "Transport & errands", "Other"]
 const REPORT_REASONS = [
   ["spam", "Spam or misleading"],
   ["scam", "Possible scam"],
@@ -26,7 +25,6 @@ function Avatar({ user }) {
 
 function GeneralRequests() {
   const [tab, setTab] = useState("discover")
-  const [category, setCategory] = useState("All")
   const [feed, setFeed] = useState([])
   const [mine, setMine] = useState([])
   const [hidden, setHidden] = useState([])
@@ -49,11 +47,11 @@ function GeneralRequests() {
   const loadFeed = useCallback(async (nextPage = 1, append = false) => {
     setLoading(true); setError("")
     try {
-      const result = await getGeneralRequests({ page: nextPage, limit: 12, category })
+      const result = await getGeneralRequests({ page: nextPage, limit: 12 })
       setFeed(previous => append ? [...previous, ...(result.requests || [])] : (result.requests || []))
       setPage(nextPage); setHasMore(Boolean(result.hasMore))
     } catch (e) { setError(e.message) } finally { setLoading(false) }
-  }, [category])
+  }, [])
 
   const loadMine = useCallback(async role => {
     setLoading(true); setError("")
@@ -157,11 +155,11 @@ function GeneralRequests() {
     {notice && <p className="gr-alert success" role="status">{notice}</p>}
 
     {tab === "discover" && <>
-      <div className="gr-filter-row">
-        <div className="gr-categories">{CATEGORIES.map(item => <button key={item} className={category === item ? "active" : ""} onClick={() => setCategory(item)}>{item}</button>)}</div>
-        <button className="gr-refresh" disabled={loading} onClick={() => loadFeed(1, false)}>↻ Refresh</button>
+      <div className="gr-filter-row gr-filter-row-simple">
+        <span className="gr-feed-hint">Latest community requests</span>
+        <button className="gr-refresh" type="button" disabled={loading} onClick={() => loadFeed(1, false)}>↻ Refresh</button>
       </div>
-      {loading && !feed.length ? <div className="gr-empty">Loading community requests…</div> : visibleFeed.length === 0 ? <div className="gr-empty"><strong>No open requests here yet.</strong><span>Try another category or post the first request.</span></div> :
+      {loading && !feed.length ? <div className="gr-empty">Loading community requests…</div> : visibleFeed.length === 0 ? <div className="gr-empty"><strong>No open requests here yet.</strong><span>Be the first to post a request, or check back soon.</span></div> :
         <div className="gr-grid">{visibleFeed.map(request => <article className="gr-card" key={request._id}>
           <div className="gr-card-top"><span className="gr-category">{request.category}</span><span className="gr-expiry">Closes {date(request.expiresAt)}</span></div>
           <h3>{request.title}</h3><p className="gr-description">{request.description}</p>
@@ -198,7 +196,7 @@ function GeneralRequests() {
       <div className="gr-dialog-head"><div><span className="gr-eyebrow">NEW COMMUNITY REQUEST</span><h3>What do you need help with?</h3></div><button type="button" onClick={() => setShowCreate(false)}>×</button></div>
       <label>Request title<input required maxLength={120} value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} placeholder="e.g. Need a photographer for a graduation shoot"/></label>
       <label>Describe what you need<textarea required minLength={15} maxLength={2000} rows={5} value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} placeholder="Explain the task, expected result, and any important details."/></label>
-      <div className="gr-form-grid"><label>Category<select value={form.category} onChange={e => setForm({ ...form, category: e.target.value })}>{CATEGORIES.filter(x => x !== "All").map(x => <option key={x}>{x}</option>)}</select></label><label>General location<input maxLength={160} value={form.location} onChange={e => setForm({ ...form, location: e.target.value })} placeholder="e.g. UCC campus"/></label></div>
+      <div className="gr-form-grid"><label>Category<select value={form.category} onChange={e => setForm({ ...form, category: e.target.value })}>{["Academic", "Creative", "Technology", "Campus & home", "Personal", "Transport & errands", "Other"].map(x => <option key={x}>{x}</option>)}</select></label><label>General location<input maxLength={160} value={form.location} onChange={e => setForm({ ...form, location: e.target.value })} placeholder="e.g. UCC campus"/></label></div>
       <div className="gr-form-grid"><label>Minimum budget (GHS)<input type="number" min="0" step="0.01" value={form.budgetMin} onChange={e => setForm({ ...form, budgetMin: e.target.value })} placeholder="Optional"/></label><label>Maximum budget (GHS)<input type="number" min="0" step="0.01" value={form.budgetMax} onChange={e => setForm({ ...form, budgetMax: e.target.value })} placeholder="Optional"/></label></div>
       <p className="gr-note">Your request stays discoverable for 7 days. It is not sent as a mass notification. Avoid posting phone numbers or precise private addresses.</p>
       <button className="gr-primary" disabled={busyId === "create"}>{busyId === "create" ? "Publishing…" : "Publish request"}</button>
@@ -232,3 +230,4 @@ function GeneralRequests() {
 }
 
 export default GeneralRequests
+
