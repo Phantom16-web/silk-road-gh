@@ -73,3 +73,16 @@
 .gr-tabs button,.gr-categories button{color:#d6cdbf}
 .gr-tabs button.active,.gr-categories button.active{color:#17130d}
 .gr-primary{color:#17130d}
+
+
+/* General request board is displayed on the light page canvas. */
+.gr-toolbar h2{color:#29251f!important}
+.gr-toolbar p{color:#514b42!important}
+.gr-eyebrow{color:#9b7538!important}
+.gr-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;overflow:visible;padding:0 0 12px}
+.gr-tabs button{min-width:0;white-space:normal;text-align:center;color:#514a40!important;background:#e7e0d5;border:1px solid #d2c8b8;border-radius:8px;padding:11px 8px;line-height:1.25}
+.gr-tabs button.active{background:#211d17!important;color:#f2d49a!important;border-color:#7a623e!important;box-shadow:inset 0 0 0 1px #7a623e}
+.gr-feed-hint{font-size:12px;font-weight:700;color:#62594c;letter-spacing:.02em}
+.gr-filter-row-simple{align-items:center;margin:10px 0 18px}
+.gr-refresh{color:#f0d49e!important;background:#292217!important;border-color:#766143!important}
+@media(max-width:640px){.gr-tabs{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.gr-tabs button{font-size:12px;padding:12px 7px}}
