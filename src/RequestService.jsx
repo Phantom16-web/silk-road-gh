@@ -8,6 +8,10 @@ export default function RequestService({ initialListing = null, user = null, onS
   const contentRef = useRef(null)
   const scrollAfterSwitch = useRef(false)
   const switchView = next => {
+    if (next === view) {
+      requestAnimationFrame(() => contentRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }))
+      return
+    }
     scrollAfterSwitch.current = true
     setView(next)
   }
@@ -25,8 +29,8 @@ export default function RequestService({ initialListing = null, user = null, onS
         <h1>The right help is <em>closer than you think.</em></h1>
         <p>Find skilled people in your university community, or post a request when the exact service you need is not listed.</p>
         <div className="rs-hero-actions">
-          <button className="rs-button primary" type="button" onClick={() => switchView("services")}>Explore services <span>↗</span></button>
-          <button className="rs-button secondary" type="button" onClick={() => switchView("general")}>Post a request <span>＋</span></button>
+          <button className="rs-button primary" type="button" aria-controls="rs-main-content" onClick={() => switchView("services")}>Explore services <span>↗</span></button>
+          <button className="rs-button secondary" type="button" aria-controls="rs-main-content" onClick={() => switchView("general")}>Post a request <span>＋</span></button>
         </div>
         <div className="rs-trust-line"><span>01</span> Discover local skills <i/> <span>02</span> Compare responses <i/> <span>03</span> Agree on the work</div>
       </div>
@@ -45,10 +49,10 @@ export default function RequestService({ initialListing = null, user = null, onS
       </div>
     </section>
 
-    {view === "services" ? <section className="rs-content" ref={contentRef}>
+    {view === "services" ? <section className="rs-content" id="rs-main-content" ref={contentRef}>
       <div className="rs-section-heading"><div><span className="rs-eyebrow">AVAILABLE NOW</span><h2>Explore services</h2><p>Connect with people offering skills and services in your community.</p></div><span className="rs-section-index">01 / 02</span></div>
       <PublishedServiceRequests initialListing={initialListing}/>
-    </section> : <section className="rs-content rs-general-content" ref={contentRef}>
+    </section> : <section className="rs-content rs-general-content" id="rs-main-content" ref={contentRef}>
       <div className="rs-section-heading"><div><span className="rs-eyebrow">BEYOND THE CATALOGUE</span><h2>Ask the community</h2><p>Post what you need. People with the right skills can discover and respond.</p></div><span className="rs-section-index">02 / 02</span></div>
       {user ? <GeneralRequests/> : <div className="rs-signin"><h3>Join the campus request board</h3><p>Sign in to discover requests, respond to opportunities, and publish what you need.</p><button className="rs-button primary" onClick={onSignIn}>Sign in to continue ↗</button></div>}
     </section>}
