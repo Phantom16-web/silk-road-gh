@@ -61,3 +61,14 @@
 .rs-mode-switch button{color:#d0c8bb}.rs-mode-switch button:focus-visible,.rs-button:focus-visible{outline:2px solid #e2c58e;outline-offset:3px}
 .rs-mode-switch button.active{color:#17130d}
 .rs-button.secondary{color:#f4eee4;background:#191815}
+
+
+/* Light-content canvas: dark, readable typography outside the dark hero/cards. */
+.rs-intro-row h2,.rs-section-heading h2,.rs-how h2{color:#29251f!important}
+.rs-intro-row p,.rs-section-heading p{color:#514b42!important}
+.rs-section-index{color:#66563b!important}
+.rs-how-steps p,.rs-how-footnote{color:#bdb4a5}
+.rs-content{scroll-margin-top:105px}
+.rs-mode-switch button{color:#eee7db!important}
+.rs-mode-switch button.active{color:#17130d!important}
+@media(max-width:800px){.rs-mode-switch{display:grid;grid-template-columns:1fr 1fr}.rs-mode-switch button{min-width:0;line-height:1.25}}
