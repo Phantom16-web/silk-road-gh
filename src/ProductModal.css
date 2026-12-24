@@ -71,3 +71,9 @@
 .pm-reviews{list-style:none;margin:0;padding:0;display:grid;gap:12px}.pm-reviews li{padding-bottom:12px;border-bottom:1px solid var(--line)}.pm-reviews li:last-child{border:0;padding-bottom:0}
 .pm-reviews .top{display:flex;align-items:center;gap:9px}.pm-reviews b{font-size:13px}.pm-reviews em{font-style:normal;font-size:10px;font-weight:800;letter-spacing:.1em;padding:2px 8px;border-radius:999px;color:#f0b45c;background:#f0b45c18}
 .pm-reviews p{margin:6px 0 0;font-size:14px;line-height:1.6;color:#cfc9bd;overflow-wrap:anywhere}.pm-reviews .rv-stars span.on{color:#d7b982}.pm-seller .stars small{font-weight:600;color:var(--dim);margin-left:2px}
+
+.pm-gallery{position:absolute;left:16px;bottom:17px;display:flex;gap:7px;z-index:5}
+.pm-gallery button{width:48px;height:40px;padding:2px;border-radius:7px;border:1px solid #ffffff55;background:#111b;overflow:hidden;cursor:pointer;opacity:.75}
+.pm-gallery button.on{border:2px solid #d1ae72;opacity:1}
+.pm-gallery img{width:100%;height:100%;object-fit:cover;border-radius:4px}
+@media(max-width:600px){.pm-gallery{left:10px;bottom:12px}.pm-gallery button{width:40px;height:34px}}
