@@ -35,6 +35,7 @@ export default function RentItems({ rate, initialListing = null }) {
   const [listings, setListings] = useState([])
   const [loading, setLoading] = useState(true)
   const [selected, setSelected] = useState(null)
+  const [activeRentalImage, setActiveRentalImage] = useState(0)
   const [days, setDays] = useState(1)
   const [availability, setAvailability] = useState(null)
   const [availabilityState, setAvailabilityState] = useState("checking")
@@ -68,6 +69,8 @@ export default function RentItems({ rate, initialListing = null }) {
     setOrder(current => current?.listingId === initialListing._id ? current : null)
     setAvailability(null)
   }, [initialListing?._id])
+
+  useEffect(() => { setActiveRentalImage(0) }, [selected?._id])
 
   useEffect(() => {
     if (!selected) return
@@ -431,6 +434,11 @@ export default function RentItems({ rate, initialListing = null }) {
     resetMessage()
   }
 
+  const selectedGallery = selected
+    ? (Array.isArray(selected.images) ? selected.images.map(image => typeof image === "string" ? image : image?.url).filter(Boolean) : [])
+    : []
+  const selectedImage = selectedGallery[activeRentalImage] || selected?.image
+
   return (
     <main className="rent-page">
       <section className="rent-hero">
@@ -535,7 +543,8 @@ export default function RentItems({ rate, initialListing = null }) {
         </div>
         <div className="rent-detail-layout">
           <div className="rent-detail-image">
-            {selected.image ? <img src={selected.image} alt={selected.title || "Rental item"} /> : <div className="rent-no-photo">SILK ROAD RENTALS</div>}
+            {selectedImage ? <img src={selectedImage} alt={selected.title || "Rental item"} /> : <div className="rent-no-photo">SILK ROAD RENTALS</div>}
+            {selectedGallery.length > 1 && <div className="rent-detail-gallery">{selectedGallery.slice(0, 5).map((src, index) => <button type="button" key={`${src}-${index}`} className={activeRentalImage === index ? "on" : ""} onClick={() => setActiveRentalImage(index)} aria-label={`Show rental photo ${index + 1}`}><img src={src} alt="" loading="lazy"/></button>)}</div>}
           </div>
           <div className="rent-detail-content">
             <span className="rent-overline">{selected.category || "CAMPUS RENTAL"}</span>
