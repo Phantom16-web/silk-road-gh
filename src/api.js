@@ -58,6 +58,100 @@ export const deleteAccount = async () => {
   return res.json()
 }
 
+
+export const uploadProfileImage = async (file) => {
+  const token = localStorage.getItem("silkroad_token")
+  const form = new FormData()
+  form.append("avatar", file)
+  const res = await fetch(`${BASE_URL}/auth/avatar`, {
+    method: "PUT",
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+    body: form,
+  })
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) throw new Error(data.message || "Could not upload profile photo.")
+  return data
+}
+
+export const removeProfileImage = async () => {
+  const res = await fetch(`${BASE_URL}/auth/avatar`, { method: "DELETE", headers: getHeaders() })
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) throw new Error(data.message || "Could not remove profile photo.")
+  return data
+}
+
+// ── GENERAL SERVICE REQUESTS ───────────────────────────────────────────────────
+export const getGeneralRequests = async ({ page = 1, limit = 12, category = "All" } = {}) => {
+  const params = new URLSearchParams({ page: String(page), limit: String(limit), category })
+  const res = await fetch(`${BASE_URL}/general-requests?${params}`, { headers: getHeaders() })
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) throw new Error(data.message || "Could not load general requests.")
+  return data
+}
+
+export const getMyGeneralRequests = async (role = "requester") => {
+  const res = await fetch(`${BASE_URL}/general-requests/mine?role=${encodeURIComponent(role)}`, { headers: getHeaders() })
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) throw new Error(data.message || "Could not load your general requests.")
+  return data.requests || []
+}
+
+export const createGeneralRequest = async (payload) => {
+  const res = await fetch(`${BASE_URL}/general-requests`, { method: "POST", headers: getHeaders(), body: JSON.stringify(payload) })
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) throw new Error(data.message || "Could not publish request.")
+  return data
+}
+
+export const respondToGeneralRequest = async (id, payload) => {
+  const res = await fetch(`${BASE_URL}/general-requests/${encodeURIComponent(id)}/respond`, { method: "POST", headers: getHeaders(), body: JSON.stringify(payload) })
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) throw new Error(data.message || "Could not send response.")
+  return data
+}
+
+export const updateGeneralResponse = async (id, responseId, payload) => {
+  const res = await fetch(`${BASE_URL}/general-requests/${encodeURIComponent(id)}/responses/${encodeURIComponent(responseId)}`, { method: "PATCH", headers: getHeaders(), body: JSON.stringify(payload) })
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) throw new Error(data.message || "Could not update discussion.")
+  return data
+}
+
+export const acceptGeneralResponse = async (id, responseId) => {
+  const res = await fetch(`${BASE_URL}/general-requests/${encodeURIComponent(id)}/accept/${encodeURIComponent(responseId)}`, { method: "POST", headers: getHeaders() })
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) throw new Error(data.message || "Could not accept response.")
+  return data
+}
+
+export const closeGeneralRequest = async (id) => {
+  const res = await fetch(`${BASE_URL}/general-requests/${encodeURIComponent(id)}/close`, { method: "POST", headers: getHeaders() })
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) throw new Error(data.message || "Could not close request.")
+  return data
+}
+
+export const hideGeneralRequest = async (id) => {
+  const res = await fetch(`${BASE_URL}/general-requests/${encodeURIComponent(id)}/hide`, { method: "POST", headers: getHeaders() })
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) throw new Error(data.message || "Could not hide request.")
+  return data
+}
+
+export const unhideGeneralRequest = async (id) => {
+  const res = await fetch(`${BASE_URL}/general-requests/${encodeURIComponent(id)}/unhide`, { method: "POST", headers: getHeaders() })
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) throw new Error(data.message || "Could not restore request.")
+  return data
+}
+
+export const reportGeneralRequest = async (id, payload) => {
+  const res = await fetch(`${BASE_URL}/general-requests/${encodeURIComponent(id)}/report`, { method: "POST", headers: getHeaders(), body: JSON.stringify(payload) })
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) throw new Error(data.message || "Could not report request.")
+  return data
+}
+
 // ── LISTINGS ──────────────────────────────────────────────────────────────────
 export const getListings = async (filters = {}) => {
   const params = new URLSearchParams(filters).toString()
