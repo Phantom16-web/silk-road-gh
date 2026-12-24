@@ -47,3 +47,29 @@
 .gr-form-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.gr-note{font-size:10px;color:#837b6f;line-height:1.6;margin:0}
 @media(max-width:980px){.gr-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:640px){.gr-toolbar{align-items:flex-start;flex-direction:column}.gr-toolbar>.gr-primary{width:100%}.gr-grid{grid-template-columns:1fr}.gr-filter-row{align-items:flex-start;flex-direction:column}.gr-refresh{align-self:flex-end}.gr-form-grid{grid-template-columns:1fr}.gr-manage-head{align-items:flex-start}.gr-status{margin-top:2px}}
+
+
+/* Higher-contrast messaging and form controls */
+.gr-shell{color:#f3eee5}
+.gr-toolbar p,.gr-manage-card>p,.gr-response>p,.gr-description{color:#d0c8bc}
+.gr-expiry,.gr-manage-card>small,.gr-requester span,.gr-note{color:#b9b0a2}
+.gr-meta{color:#c5bcaf}
+.gr-more summary{color:#e2d9c9}
+.gr-more>div button{color:#eee7db}
+.gr-dialog label{color:#e0d8cb}
+.gr-dialog input,.gr-dialog textarea,.gr-dialog select{color:#fff;background:#0c0c0b;border-color:#5a4c38}
+.gr-dialog input::placeholder,.gr-dialog textarea::placeholder{color:#aaa193;opacity:1}
+.gr-alert{color:#fff!important}
+.gr-alert.error{background:#421f20!important;border-color:#a94e50!important}
+.gr-alert.success{background:#1d3527!important;border-color:#4e9568!important}
+.gr-status{color:#e6ded1}
+.gr-status.open,.gr-status.responses_received{color:#f1d69e;background:#3a2d1b}
+.gr-status.filled{color:#c8e8cb;background:#203a28}
+.gr-text-action,.gr-load-more button,.gr-response button{color:#f0d49e;border-color:#766143;background:#292217}
+.gr-card h3,.gr-manage-card h3{color:#fff7e9}
+.gr-empty{color:#c9c0b3}.gr-empty strong{color:#fff7e9}
+.gr-dialog-head h3{color:#fff7e9}.gr-dialog-head>button{color:#e3d9c9}
+.gr-dialog input:focus,.gr-dialog textarea:focus,.gr-dialog select:focus{border-color:#e0bd7c;box-shadow:0 0 0 2px #e0bd7c33}
+.gr-tabs button,.gr-categories button{color:#d6cdbf}
+.gr-tabs button.active,.gr-categories button.active{color:#17130d}
+.gr-primary{color:#17130d}
