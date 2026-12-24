@@ -1,10 +1,22 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import PublishedServiceRequests from "./PublishedServiceRequests"
 import GeneralRequests from "./GeneralRequests"
 import "./RequestService.css"
 
 export default function RequestService({ initialListing = null, user = null, onSignIn = () => {} }) {
   const [view, setView] = useState("services")
+  const contentRef = useRef(null)
+  const scrollAfterSwitch = useRef(false)
+  const switchView = next => {
+    scrollAfterSwitch.current = true
+    setView(next)
+  }
+  useEffect(() => {
+    if (scrollAfterSwitch.current) {
+      scrollAfterSwitch.current = false
+      requestAnimationFrame(() => contentRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }))
+    }
+  }, [view])
   useEffect(() => { if (initialListing?._id) setView("services") }, [initialListing?._id])
   return <main className="rs-page">
     <section className="rs-hero">
@@ -13,8 +25,8 @@ export default function RequestService({ initialListing = null, user = null, onS
         <h1>The right help is <em>closer than you think.</em></h1>
         <p>Find skilled people in your university community, or post a request when the exact service you need is not listed.</p>
         <div className="rs-hero-actions">
-          <button className="rs-button primary" onClick={() => setView("services")}>Explore services <span>↗</span></button>
-          <button className="rs-button secondary" onClick={() => setView("general")}>Post a request <span>＋</span></button>
+          <button className="rs-button primary" type="button" onClick={() => switchView("services")}>Explore services <span>↗</span></button>
+          <button className="rs-button secondary" type="button" onClick={() => switchView("general")}>Post a request <span>＋</span></button>
         </div>
         <div className="rs-trust-line"><span>01</span> Discover local skills <i/> <span>02</span> Compare responses <i/> <span>03</span> Agree on the work</div>
       </div>
@@ -28,15 +40,15 @@ export default function RequestService({ initialListing = null, user = null, onS
     <section className="rs-intro-row">
       <div><span className="rs-eyebrow">YOUR NEXT STEP</span><h2>How can we help?</h2><p>Choose a listed service or describe something specific you need.</p></div>
       <div className="rs-mode-switch" role="tablist" aria-label="Service options">
-        <button className={view === "services" ? "active" : ""} role="tab" aria-selected={view === "services"} onClick={() => setView("services")}>Browse services</button>
-        <button className={view === "general" ? "active" : ""} role="tab" aria-selected={view === "general"} onClick={() => setView("general")}>General requests</button>
+        <button className={view === "services" ? "active" : ""} role="tab" aria-selected={view === "services"} type="button" onClick={() => switchView("services")}>Browse services</button>
+        <button className={view === "general" ? "active" : ""} role="tab" aria-selected={view === "general"} type="button" onClick={() => switchView("general")}>General requests</button>
       </div>
     </section>
 
-    {view === "services" ? <section className="rs-content">
+    {view === "services" ? <section className="rs-content" ref={contentRef}>
       <div className="rs-section-heading"><div><span className="rs-eyebrow">AVAILABLE NOW</span><h2>Explore services</h2><p>Connect with people offering skills and services in your community.</p></div><span className="rs-section-index">01 / 02</span></div>
       <PublishedServiceRequests initialListing={initialListing}/>
-    </section> : <section className="rs-content rs-general-content">
+    </section> : <section className="rs-content rs-general-content" ref={contentRef}>
       <div className="rs-section-heading"><div><span className="rs-eyebrow">BEYOND THE CATALOGUE</span><h2>Ask the community</h2><p>Post what you need. People with the right skills can discover and respond.</p></div><span className="rs-section-index">02 / 02</span></div>
       {user ? <GeneralRequests/> : <div className="rs-signin"><h3>Join the campus request board</h3><p>Sign in to discover requests, respond to opportunities, and publish what you need.</p><button className="rs-button primary" onClick={onSignIn}>Sign in to continue ↗</button></div>}
     </section>}
