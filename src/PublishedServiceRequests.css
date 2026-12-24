@@ -24,3 +24,9 @@
 .ps-card-body h4,.ps-request h4{color:#fff7ea}
 .ps-primary{color:#17130d}
 .ps-form input:focus,.ps-form textarea:focus,.ps-checkout input:focus,.ps-dispute textarea:focus{outline:2px solid #c9a66d;outline-offset:1px}
+
+/* Light-canvas contrast correction: service directory heading and supporting copy.
+   Scoped to the Request Services page so dark cards/forms retain their own palette. */
+.rs-page .rs-content .ps-shell .ps-toolbar h3{color:#29251f!important}
+.rs-page .rs-content .ps-shell .ps-toolbar p{color:#514b42!important}
+.rs-page .rs-content .ps-shell .ps-toolbar .ps-kicker{color:#9b7538!important}
