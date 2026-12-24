@@ -506,6 +506,8 @@ function App() {
                   email: data.email,
                   university: data.university,
                   phone: data.phone,
+                  profileImage: data.profileImage || null,
+                  bio: data.bio || "",
                   role: data.role,
                   joined: new Date(
                     data.createdAt || Date.now()
@@ -545,7 +547,7 @@ function App() {
         const data = await getMe()
         if (data && data.code === "SESSION_CHANGED") return
         if (data && data._id) {
-          const u = { _id: data._id, name: data.name, email: data.email, university: data.university, phone: data.phone, role: data.role,
+          const u = { _id: data._id, name: data.name, email: data.email, university: data.university, phone: data.phone, profileImage: data.profileImage || null, bio: data.bio || "", role: data.role,
             joined: new Date(data.createdAt || Date.now()).toLocaleDateString("en-GB", { month: "long", year: "numeric" }) }
           disconnectSocket(); setUser(u); connectSellerSocket(u._id)
           setSessionNotice(shown ? `Another tab signed in as ${u.name}, so this tab switched to that account.` : "")
@@ -588,25 +590,27 @@ function App() {
     setCart(prev => {
       const id = getItemId(item)
       const exists = prev.find(i => getItemId(i) === id)
+      const available = Number.isInteger(Number(item.stockQuantity)) ? Number(item.stockQuantity) : 1
       if (exists) {
-        return prev.map(i =>
-          getItemId(i) === id
-            ? { ...i, qty: i.qty + 1 }
-            : i
-        )
+        if (exists.qty >= available) {
+          window.alert(`Only ${available} unit${available === 1 ? " is" : "s are"} currently available.`)
+          return prev
+        }
+        return prev.map(i => getItemId(i) === id ? { ...i, qty: i.qty + 1 } : i)
       }
+      if (available < 1) { window.alert("This item is currently out of stock."); return prev }
       return [...prev, { ...item, qty: 1 }]
     })
     setCartOpen(true)
   }
   const updateQty = (id, delta) =>
-    setCart(prev =>
-      prev.map(i =>
-        getItemId(i) === id
-          ? { ...i, qty: Math.max(1, i.qty + delta) }
-          : i
-      )
-    )
+    setCart(prev => prev.map(i => {
+      if (getItemId(i) !== id) return i
+      const available = Number.isInteger(Number(i.stockQuantity)) ? Number(i.stockQuantity) : 1
+      const next = Math.max(1, Math.min(available, i.qty + delta))
+      if (delta > 0 && next === i.qty) window.alert(`Only ${available} unit${available === 1 ? " is" : "s are"} currently available.`)
+      return { ...i, qty: next }
+    }))
   const removeItem = (id) =>
     setCart(prev => prev.filter(i => getItemId(i) !== id))
   const cartTotal = cart.reduce(
