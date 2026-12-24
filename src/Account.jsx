@@ -8,7 +8,7 @@ import { SellerOrderCard } from "./SellerFulfillment"
 import PayoutsPanel from "./PayoutsPanel"
 import ReviewSheet, { Stars } from "./ReviewSheet"
 import { ActiveRentals, ActiveServices, NotificationsTab } from "./AccountLegacy"
-import { updateProfile, changePassword, deleteAccount, getMyOrders, getSellingOrders, getMyListings, updateListing, deleteListing, dismissAbandonedOrder, dismissAllAbandonedOrders } from "./api"
+import { updateProfile, uploadProfileImage, removeProfileImage, changePassword, deleteAccount, getMyOrders, getSellingOrders, getMyListings, updateListing, deleteListing, dismissAbandonedOrder, dismissAllAbandonedOrders } from "./api"
 import { getSellerNotifications } from "./OrderTracker"
 
 const UNIS = ["KNUST", "UG Legon", "Ashesi", "UDS", "UCC", "GIJ", "UHAS", "Other"]
@@ -163,7 +163,7 @@ export default function Account({ user, onSignOut, onClose, onUserUpdate, onSell
   return <div className="ac-root">
     <aside className="ac-rail" aria-label="Account navigation">
       <div className="ac-brand"><span className="mark" aria-hidden="true">S</span><div><b>Silk Road</b><small>My account</small></div></div>
-      <div className="ac-me"><div className="ac-avatar">{user.name?.[0]?.toUpperCase()}</div><div><b>{user.name}</b><small>{user.university}</small></div></div>
+      <div className="ac-me"><div className="ac-avatar" style={user.profileImage ? { backgroundImage: `url(${user.profileImage})`, backgroundSize: "cover", backgroundPosition: "center", color: "transparent" } : {}}>{user.profileImage ? "" : user.name?.[0]?.toUpperCase()}</div><div><b>{user.name}</b><small>{user.university}</small></div></div>
       <nav>{NAV.map(n => <button key={n.id} type="button" className={tab === n.id ? "on" : ""} onClick={() => go(n.id)}>
         <AIcon name={n.icon} size={19} /><span>{n.label}</span>{n.badge > 0 && <em>{n.badge > 9 ? "9+" : n.badge}</em>}{n.dot && <i className="dot" />}
       </button>)}</nav>
@@ -256,7 +256,7 @@ function Overview({ user, stats, loading, needsAction, needsCode, payout, go, to
       <div className="glow" aria-hidden="true" />
       <div className="ac-hero-top"><div><span className="ac-eyebrow">{new Date().toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" }).toUpperCase()}</span>
         <h2>{greeting()}, {user.name?.split(" ")[0]}</h2><p>{stats.weekTotal > 0 ? `You made ${cedi(stats.weekTotal)} in sales this week.` : "Your sales dashboard updates live as orders come in."}</p></div>
-        <div className="ac-avatar big">{user.name?.[0]?.toUpperCase()}</div></div>
+        <div className="ac-avatar big" style={user.profileImage ? { backgroundImage: `url(${user.profileImage})`, backgroundSize: "cover", backgroundPosition: "center", color: "transparent" } : {}}>{user.profileImage ? "" : user.name?.[0]?.toUpperCase()}</div></div>
       <div className="ac-hero-total"><small>Lifetime earnings</small><b><CountMoney value={stats.earned + stats.releasing + stats.escrow} /></b><span>{stats.count} {stats.count === 1 ? "order" : "orders"}</span></div>
     </section>
 
@@ -342,11 +342,36 @@ function ListingsTab({ listings, setListings, loading }) {
 
 // ── Profile & security ────────────────────────────────────────────────────────
 function ProfileTab({ user, onUserUpdate }) {
-  const [form, setForm] = useState({ name: user.name, university: user.university || "", phone: user.phone || "" })
+  const [form, setForm] = useState({ name: user.name, university: user.university || "", phone: user.phone || "", bio: user.bio || "" })
   const [errors, setErrors] = useState({})
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
   const [error, setError] = useState("")
+  const [avatarBusy, setAvatarBusy] = useState(false)
+  const [avatarError, setAvatarError] = useState("")
+  const changeAvatar = async event => {
+    const file = event.target.files?.[0]
+    event.target.value = ""
+    if (!file) return
+    if (!file.type.startsWith("image/") || file.size > 5 * 1024 * 1024) {
+      setAvatarError("Choose an image under 5 MB.")
+      return
+    }
+    setAvatarBusy(true); setAvatarError("")
+    try {
+      const data = await uploadProfileImage(file)
+      onUserUpdate({ ...user, profileImage: data.profileImage })
+    } catch (e) { setAvatarError(e.message || "Could not update profile photo.") }
+    finally { setAvatarBusy(false) }
+  }
+  const clearAvatar = async () => {
+    setAvatarBusy(true); setAvatarError("")
+    try {
+      await removeProfileImage()
+      onUserUpdate({ ...user, profileImage: null })
+    } catch (e) { setAvatarError(e.message || "Could not remove profile photo.") }
+    finally { setAvatarBusy(false) }
+  }
   const save = async () => {
     const e = {}
     if (!form.name.trim()) e.name = "Name cannot be empty."
@@ -354,17 +379,18 @@ function ProfileTab({ user, onUserUpdate }) {
     setErrors(e); if (Object.keys(e).length) return
     setSaving(true); setError("")
     try {
-      const data = await updateProfile({ name: form.name, university: form.university, phone: form.phone })
+      const data = await updateProfile({ name: form.name, university: form.university, phone: form.phone, bio: form.bio })
       if (data.message) { setError(data.message); setSaving(false); return }
-      onUserUpdate({ ...user, name: data.name, university: data.university, phone: data.phone })
+      onUserUpdate({ ...user, name: data.name, university: data.university, phone: data.phone, bio: data.bio })
       setSaved(true); setTimeout(() => setSaved(false), 2500)
     } catch { setError("Something went wrong.") }
     setSaving(false)
   }
-  return <section className="ac-card ac-form"><div className="ac-profile-head"><div className="ac-avatar big">{user.name?.[0]?.toUpperCase()}</div><div><h3>{user.name}</h3><p>{user.email}</p></div></div>
+  return <section className="ac-card ac-form"><div className="ac-profile-head"><div className="ac-avatar big" style={user.profileImage ? { backgroundImage: `url(${user.profileImage})`, backgroundSize: "cover", backgroundPosition: "center", color: "transparent" } : {}}>{user.profileImage ? "" : user.name?.[0]?.toUpperCase()}</div><div><h3>{user.name}</h3><p>{user.email}</p><label className="ac-btn ghost" style={{ display: "inline-flex", marginTop: 8, cursor: "pointer" }}>{avatarBusy ? "Updating…" : "Change profile photo"}<input type="file" accept="image/*" onChange={changeAvatar} disabled={avatarBusy} style={{ display: "none" }} /></label>{user.profileImage && <button type="button" className="ac-btn ghost" onClick={clearAvatar} disabled={avatarBusy} style={{ marginLeft: 7 }}>Remove</button>}{avatarError && <small style={{ display: "block", color: "#fca5a5", marginTop: 6 }}>{avatarError}</small>}</div></div>
     <label className="ac-field"><span>Full name</span><input className="ac-input" value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} />{errors.name && <em>{errors.name}</em>}</label>
     <label className="ac-field"><span>University</span><select className="ac-input" value={form.university} onChange={e => setForm(f => ({ ...f, university: e.target.value }))}><option value="">Select…</option>{UNIS.map(u => <option key={u}>{u}</option>)}</select></label>
     <label className="ac-field"><span>Phone</span><input className="ac-input" type="tel" value={form.phone} onChange={e => setForm(f => ({ ...f, phone: e.target.value }))} />{errors.phone && <em>{errors.phone}</em>}</label>
+    <label className="ac-field"><span>Short bio (optional)</span><textarea className="ac-input" rows={3} maxLength={240} value={form.bio} onChange={e => setForm(f => ({ ...f, bio: e.target.value }))} placeholder="A short introduction about your skills or interests." /></label>
     {error && <div role="alert" className="ac-alert">{error}</div>}
     <button type="button" className="ac-btn primary" disabled={saving} onClick={save}>{saved ? "Saved ✓" : saving ? "Saving…" : "Save profile"}</button></section>
 }
