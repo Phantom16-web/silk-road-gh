@@ -181,7 +181,7 @@ function SectionLabel({ children }) {
 
 // ── Image Editor ────────────────────────────────────────────────────────────
 
-function ImageEditor({ originalPreview, editedPreview, settings, onSettingsChange, onReset, onChooseImage, inputRef, onFileChange, error }) {
+function ImageEditor({ originalPreview, editedPreview, settings, onSettingsChange, onReset, onChooseImage, inputRef, onFileChange, error, photos = [], onRemovePhoto }) {
   const change = (field, value) => onSettingsChange(previous => ({ ...previous, [field]: value }))
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
@@ -190,11 +190,19 @@ function ImageEditor({ originalPreview, editedPreview, settings, onSettingsChang
         <p style={{ color: "#928b80", fontSize: 13, lineHeight: 1.6, margin: "0 0 12px" }}>
           Add a clear photo. Your device will offer the available camera, photo library, and file options.
         </p>
-        <input type="file" accept="image/*" ref={inputRef} onChange={onFileChange} style={{ display: "none" }} />
+        <input type="file" accept="image/*" multiple ref={inputRef} onChange={onFileChange} style={{ display: "none" }} />
         <button type="button" onClick={onChooseImage} style={{ ...buttonBase, width: "100%", minHeight: 54, padding: "14px 18px", background: "linear-gradient(135deg, #d7b77f, #b88b4c)", border: "1px solid #e3c995", color: "#17130d", fontSize: 14, fontWeight: 800, boxShadow: "0 8px 24px rgba(200,169,126,.12)" }}>
-          {originalPreview ? "Change listing photo" : "＋ Add listing photo"}
+          {photos.length ? "Add or replace listing photos" : "＋ Add listing photos"}
         </button>
         {error && <div style={{ color: "#fca5a5", fontSize: 12, marginTop: 8 }}>{error}</div>}
+        {photos.length > 0 && <div style={{ display: "grid", gridTemplateColumns: "repeat(5, minmax(0, 1fr))", gap: 8, marginTop: 12 }}>
+          {photos.map((photo, index) => <div key={`${photo.name}-${index}`} style={{ position: "relative", minWidth: 0 }}>
+            <img src={photo.preview} alt={`Listing photo ${index + 1}`} style={{ width: "100%", aspectRatio: "1", objectFit: "cover", borderRadius: 9, border: "1px solid #443a2b" }} />
+            <button type="button" onClick={() => onRemovePhoto?.(index)} aria-label={`Remove photo ${index + 1}`} style={{ position: "absolute", top: 4, right: 4, width: 22, height: 22, borderRadius: "50%", border: 0, background: "#111d", color: "#fff", cursor: "pointer" }}>×</button>
+            {index === 0 && <span style={{ display: "block", fontSize: 10, color: GOLD, marginTop: 3 }}>Cover</span>}
+          </div>)}
+        </div>}
+        <div style={{ color: "#81796d", fontSize: 11, marginTop: 5 }}>{photos.length}/5 photos · One photo is enough to publish.</div>
       </div>
       {originalPreview && <>
         <div>
@@ -240,6 +248,7 @@ export default function SellListing({ user, onRequestAuth, onClose }) {
   const [form, setForm] = useState({
     photo: null,
     photoPreview: null,
+    photos: [],
     title: "",
     price: "",
     category: "",
@@ -291,51 +300,41 @@ export default function SellListing({ user, onRequestAuth, onClose }) {
   }
 
   const handlePhoto = event => {
-    const file = event.target.files?.[0]
-
-    // Allow selecting the same file again later.
+    const selectedFiles = Array.from(event.target.files || [])
     event.target.value = ""
-
-    if (!file) return
-
-    if (!file.type.startsWith("image/")) {
-      setErrors(previous => ({
-        ...previous,
-        photo: "Please select a valid image.",
-      }))
+    if (!selectedFiles.length) return
+    const valid = selectedFiles.filter(file => file.type.startsWith("image/"))
+    if (valid.length !== selectedFiles.length) {
+      setErrors(previous => ({ ...previous, photo: "Only image files are accepted." }))
       return
     }
-
-    const reader = new FileReader()
-
-    reader.onload = () => {
-      setForm(previous => ({
-        ...previous,
-        photo: file,
-        photoPreview: reader.result,
-      }))
-
+    const current = form.photos || []
+    const combined = [...current, ...valid].slice(0, 5)
+    if (current.length + valid.length > 5) {
+      setErrors(previous => ({ ...previous, photo: "A listing can have up to five photos." }))
+    } else {
+      setErrors(previous => ({ ...previous, photo: null }))
+    }
+    Promise.all(combined.map(file => new Promise((resolve, reject) => {
+      const reader = new FileReader()
+      reader.onload = () => resolve({ file, preview: reader.result, name: file.name })
+      reader.onerror = () => reject(new Error("Could not read one of the selected images."))
+      reader.readAsDataURL(file)
+    }))).then(photos => {
+      setForm(previous => ({ ...previous, photos, photo: photos[0]?.file || null, photoPreview: photos[0]?.preview || null }))
       setImageSettings({ ...DEFAULT_IMAGE_SETTINGS })
       setEditedPhotoPreview(null)
-
-      setErrors(previous => ({
-        ...previous,
-        photo: null,
-      }))
-    }
-
-    reader.onerror = () => {
-      setErrors(previous => ({
-        ...previous,
-        photo: "Could not read this image. Please try another file.",
-      }))
-    }
-
-    reader.readAsDataURL(file)
+    }).catch(() => setErrors(previous => ({ ...previous, photo: "Could not read the selected images. Please try again." })))
   }
 
+  const removePhoto = index => {
+    const photos = (form.photos || []).filter((_, i) => i !== index)
+    setForm(previous => ({ ...previous, photos, photo: photos[0]?.file || null, photoPreview: photos[0]?.preview || null }))
+    setImageSettings({ ...DEFAULT_IMAGE_SETTINGS })
+    setEditedPhotoPreview(null)
+  }
 
-  // Keep the preview synchronized with the editor settings.
+    // Keep the preview synchronized with the editor settings.
   useEffect(() => {
     if (!form.photo) {
       setEditedPhotoPreview(null)
@@ -501,21 +500,15 @@ export default function SellListing({ user, onRequestAuth, onClose }) {
     setPublishError("")
 
     try {
-      if (!form.photo) {
-        throw new Error("Please choose a listing photo.")
+      if (!form.photos?.length) {
+        throw new Error("Please choose at least one listing photo.")
       }
 
-      // Export the user's edits into a real image file.
-      // The backend receives this processed file, not the original.
-      const editedImage = await renderEditedImage(
-        form.photo,
-        imageSettings,
-        true
-      )
-
+      // Process the cover with the existing editor; upload remaining images as selected.
+      const editedImage = await renderEditedImage(form.photos[0].file, imageSettings, true)
       const formData = new FormData()
-
-      formData.append("image", editedImage.file)
+      formData.append("images", editedImage.file)
+      form.photos.slice(1).forEach(photo => formData.append("images", photo.file))
 
       const listingData = {
         type: listingType,
@@ -887,6 +880,8 @@ export default function SellListing({ user, onRequestAuth, onClose }) {
                 inputRef={fileInputRef}
                 onFileChange={handlePhoto}
                 error={errors.photo}
+                photos={form.photos}
+                onRemovePhoto={removePhoto}
               />
 
               <ErrorMsg field="photo" />
