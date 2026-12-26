@@ -74,7 +74,24 @@ function GeneralRequests() {
     }
   }, [tab, loadFeed])
 
-  const visibleFeed = useMemo(() => feed.filter(item => !ignored.includes(item._id)), [feed, ignored])
+  // Provider discovery prioritises unmet demand, not simply the newest request.
+  // Requests with few viable responses receive more visibility; clear budgets and
+  // locations make them easier for providers to assess.
+  const visibleFeed = useMemo(() => feed
+    .filter(item => !ignored.includes(item._id))
+    .map(item => {
+      const viableResponses = Array.isArray(item.responses)
+        ? item.responses.filter(response => !["withdrawn", "not_selected"].includes(response.status)).length
+        : 0
+      const demandGap = 2.4 / (1 + viableResponses)
+      const budgetClarity = item.budgetMin != null || item.budgetMax != null ? 0.55 : 0
+      const locationClarity = String(item.location || "").trim() ? 0.4 : 0
+      const detailClarity = Math.min(0.35, String(item.description || "").trim().length / 1200)
+      const openStatus = ["open", "responses_received", "in_discussion"].includes(item.status) ? 1 : 0
+      return { ...item, _demandScore: openStatus + demandGap + budgetClarity + locationClarity + detailClarity }
+    })
+    .sort((a, b) => b._demandScore - a._demandScore || String(a._id).localeCompare(String(b._id))),
+  [feed, ignored])
 
   async function submitRequest(event) {
     event.preventDefault(); setBusyId("create"); setError(""); setNotice("")
