@@ -628,16 +628,22 @@ export function NotificationsTab({ user, onSaleComplete }) {
     setClearConfirm(false)
   }
 
+  const commissionToken = localStorage.getItem("silkroad_token") || localStorage.getItem("token") || ""
+
   if (!notifications.length) return (
-    <div style={{ background: "#141414", borderRadius: "14px", padding: "56px 24px", border: "1px solid #1e1e1e", textAlign: "center", color: "#444" }}>
-      <div style={{ fontSize: "36px", marginBottom: "14px" }}>🔔</div>
-      <div style={{ fontSize: "15px", fontWeight: "600", color: "#666", marginBottom: "6px" }}>No notifications yet</div>
-      <div style={{ fontSize: "13px" }}>New orders appear here in real time.</div>
-    </div>
+    <>
+      <SellerCommissionNotices userToken={commissionToken} />
+      <div style={{ background: "#141414", borderRadius: "14px", padding: "40px 24px", border: "1px solid #1e1e1e", textAlign: "center", color: "#777" }}>
+        <div style={{ fontSize: "30px", marginBottom: "12px" }}>🔔</div>
+        <div style={{ fontSize: "15px", fontWeight: "600", color: "#aaa", marginBottom: "6px" }}>No order notifications yet</div>
+        <div style={{ fontSize: "13px" }}>New orders appear here when buyers place them.</div>
+      </div>
+    </>
   )
 
   return (
     <>
+      <SellerCommissionNotices userToken={commissionToken} />
       <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: "14px" }}>
         {!clearConfirm ? (
           <button onClick={() => setClearConfirm(true)}
