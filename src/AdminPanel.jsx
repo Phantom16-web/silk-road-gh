@@ -485,7 +485,7 @@ const weekDelta = vals => { const before = vals.slice(0, 7).reduce((t, v) => t +
 const when = iso => { const m = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 60000)); return m < 1 ? "just now" : m < 60 ? `${m}m ago` : m < 1440 ? `${Math.floor(m / 60)}h ago` : `${Math.floor(m / 1440)}d ago` }
 const MIX = [["escrow_held", "In escrow", "#d7b982"], ["release_pending", "Releasing", "#58a9e0"], ["released", "Paid out", "#4fbf8a"], ["pending", "Awaiting payment", "#f0b45c"]]
 
-function DashboardTab({ go }) {
+function DashboardTab({ go, alerts = [] }) {
   const [data, setData]       = useState(null)
   const [trends, setTrends]   = useState(null)
   const [waiting, setWaiting] = useState(null)
@@ -516,6 +516,7 @@ function DashboardTab({ go }) {
     { label: "Riders to review", n: waiting, icon: "bike", tab: "riders" },
     { label: "Payouts releasing", n: data.releasePendingOrders, icon: "clock", tab: "orders" },
     { label: "Refunds pending", n: data.refundPendingOrders, icon: "alert", tab: "orders" },
+    { label: "Failed payments", n: data.failedOrders, icon: "alert", tab: "orders" },
     { label: "Deliveries in progress", n: data.activeDeliveries, icon: "truck", tab: "deliveries" },
   ]
   const mix = trends?.mix || {}
@@ -549,6 +550,24 @@ function DashboardTab({ go }) {
         ))}
       </section>
 
+      {alerts.length > 0 && (
+        <section className="ad-panel ad-priority-panel">
+          <header>
+            <div><h3>Priority alerts</h3><p>{alerts.length} live items requiring attention</p></div>
+            <button type="button" className="ad-text-action" onClick={() => go?.("alerts")}>Open alert centre <AIcon name="arrow" size={14} /></button>
+          </header>
+          <div className="ad-priority-list">
+            {alerts.slice(0, 4).map(item => (
+              <button type="button" key={item.id} className={`ad-priority-item ${item.severity || "info"}`} onClick={() => go?.(item.tab || "alerts")}>
+                <span className="ad-priority-mark"><AIcon name={item.severity === "critical" ? "alert" : item.severity === "warning" ? "clock" : "info"} size={16} /></span>
+                <span className="ad-priority-copy"><b>{item.title}</b><small>{item.detail}</small></span>
+                <time>{when(item.at)}</time>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
       <section className="ad-grid">
         <div className="ad-panel wide">
           <header><div><h3>Platform activity</h3><p>Last 14 days, day by day</p></div>
@@ -574,6 +593,74 @@ function DashboardTab({ go }) {
         {[["Users", data.users], ["Listings", data.listings], ["Orders", data.orders], ["Riders", data.riders], ["Completed", data.completedOrders]].map(([l, v]) => <div key={l}><b>{Number(v || 0).toLocaleString()}</b><small>{l}</small></div>)}
         <div><b>{fmtGHS(data.totalVolume)}</b><small>Lifetime GMV</small></div>
         <div><b>{fmtGHS(data.revenue)}</b><small>Platform revenue</small></div>
+      </section>
+    </div>
+  )
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// ADMIN ALERT CENTRE
+// Alerts are derived from live operational records; seen state is stored per
+// admin/browser. This does not pretend to be a push-notification service.
+// ─────────────────────────────────────────────────────────────────────────────
+
+function AlertsTab({ alerts = [], activity = [], loading, error, updatedAt, onRefresh, readIds = [], onRead, onReadAll, go }) {
+  const [filter, setFilter] = useState("all")
+  const visible = alerts.filter(item => filter === "all" || item.severity === filter)
+  const unread = alerts.filter(item => !readIds.includes(item.id)).length
+  const counts = {
+    critical: alerts.filter(item => item.severity === "critical").length,
+    warning: alerts.filter(item => item.severity === "warning").length,
+    info: alerts.filter(item => item.severity === "info").length,
+  }
+  return (
+    <div className="ad-scope ad-alerts ad-dash">
+      <section className="ad-alert-overview">
+        <div className="ad-alert-intro">
+          <div><span className="ad-eyebrow">OPERATIONS SIGNALS</span><h2>Notification centre</h2><p>Live exceptions and important administrative activity gathered from the marketplace.</p></div>
+          <div className="ad-alert-actions">
+            <span className="ad-refresh-stamp">{updatedAt ? `Updated ${when(updatedAt)}` : "Waiting for first refresh"}</span>
+            <button type="button" className="ad-outline-btn" onClick={onRefresh} disabled={loading}><AIcon name="refresh" size={15} /> {loading ? "Refreshing…" : "Refresh"}</button>
+            <button type="button" className="ad-gold-btn" onClick={onReadAll} disabled={!unread}>Mark all seen</button>
+          </div>
+        </div>
+        <div className="ad-alert-stat-grid">
+          <div className="ad-alert-stat critical"><small>Critical</small><b>{counts.critical}</b><span>Needs immediate review</span></div>
+          <div className="ad-alert-stat warning"><small>Warnings</small><b>{counts.warning}</b><span>Requires attention</span></div>
+          <div className="ad-alert-stat info"><small>Information</small><b>{counts.info}</b><span>Operational updates</span></div>
+          <div className="ad-alert-stat unread"><small>Unread</small><b>{unread}</b><span>Not yet marked seen</span></div>
+        </div>
+      </section>
+
+      {error && <Alert type="error">{error}</Alert>}
+      <section className="ad-grid">
+        <div className="ad-panel">
+          <header><div><h3>Live alerts</h3><p>Generated from unresolved operational conditions</p></div>
+            <div className="ad-seg" role="group" aria-label="Filter alerts">
+              {[["all", "All"], ["critical", "Critical"], ["warning", "Warnings"], ["info", "Info"]].map(([id, label]) => <button key={id} type="button" className={filter === id ? "on" : ""} onClick={() => setFilter(id)}>{label}</button>)}
+            </div>
+          </header>
+          {loading && !alerts.length ? <LoadingState /> : visible.length ? (
+            <div className="ad-alert-list">
+              {visible.map(item => {
+                const seen = readIds.includes(item.id)
+                return <article key={item.id} className={`ad-alert-row ${item.severity || "info"} ${seen ? "seen" : "unseen"}`}>
+                  <span className="ad-alert-icon"><AIcon name={item.severity === "critical" ? "alert" : item.severity === "warning" ? "clock" : "info"} size={17} /></span>
+                  <div className="ad-alert-body"><div className="ad-alert-heading"><b>{item.title}</b><span className={`ad-severity ${item.severity || "info"}`}>{item.severity || "info"}</span>{!seen && <i>NEW</i>}</div><p>{item.detail}</p><small>{item.at ? `${fmt(item.at)} · ` : ""}{item.source || "Marketplace operations"}</small></div>
+                  <div className="ad-alert-controls">
+                    {!seen && <button type="button" onClick={() => onRead(item.id)}>Mark seen</button>}
+                    {item.tab && <button type="button" onClick={() => { onRead(item.id); go(item.tab) }}>Review <AIcon name="arrow" size={13} /></button>}
+                  </div>
+                </article>
+              })}
+            </div>
+          ) : <p className="ad-empty">{alerts.length ? "No alerts match this filter." : "No active alerts. The operational queue is clear."}</p>}
+        </div>
+        <div className="ad-panel">
+          <header><div><h3>Recent admin activity</h3><p>Latest recorded administrative actions</p></div></header>
+          {activity.length ? <ul className="ad-history-list">{activity.map((entry, index) => <li key={entry.id || index}><span className="ad-history-dot"><AIcon name="clock" size={14} /></span><div><b>{entry.title}</b><small>{entry.detail}</small><time>{entry.at ? when(entry.at) : "—"}</time></div></li>)}</ul> : <p className="ad-empty">Administrative activity history is unavailable for this account or has no recent entries.</p>}
+          <p className="ad-history-note">Seen status is saved in this browser for this admin account. Operational alerts remain active until the underlying issue is resolved.</p>
+        </div>
       </section>
     </div>
   )
@@ -1893,7 +1980,7 @@ function MarketplaceEnvironmentTab({ onNeedReAuth }) {
 // MAIN ADMIN PANEL
 // ─────────────────────────────────────────────────────────────────────────────
 
-const NAV_ICONS = { dashboard: "grid", users: "user", listings: "tag", orders: "bag", riders: "bike", deliveries: "truck", finance: "wallet", security: "shield", admins: "key", audit: "clock", "payment-settings": "lock", environment: "gear", commission: "trend", removed_records: "trash" }
+const NAV_ICONS = { alerts: "bell", dashboard: "grid", users: "user", listings: "tag", orders: "bag", riders: "bike", deliveries: "truck", finance: "wallet", security: "shield", admins: "key", audit: "clock", "payment-settings": "lock", environment: "gear", commission: "trend", removed_records: "trash" }
 
 export default function AdminPanel({ onClose }) {
   const [adminUser, setAdminUser]         = useState(getAdminUser)
@@ -1903,6 +1990,58 @@ export default function AdminPanel({ onClose }) {
   const [reAuthToken, setReAuthToken]     = useState(null)
   const [showReAuth, setShowReAuth]       = useState(false)
   const [reAuthCallback, setReAuthCallback] = useState(null)
+  const [alerts, setAlerts] = useState([])
+  const [alertActivity, setAlertActivity] = useState([])
+  const [alertsLoading, setAlertsLoading] = useState(false)
+  const [alertsError, setAlertsError] = useState("")
+  const [alertsUpdatedAt, setAlertsUpdatedAt] = useState(null)
+  const alertReadStorageKey = `silkroad_admin_alerts_seen_${adminUser?._id || adminUser?.email || "admin"}`
+  const [readAlertIds, setReadAlertIds] = useState(() => {
+    try { return JSON.parse(localStorage.getItem(alertReadStorageKey) || "[]") } catch { return [] }
+  })
+
+  useEffect(() => {
+    try { setReadAlertIds(JSON.parse(localStorage.getItem(alertReadStorageKey) || "[]")) } catch { setReadAlertIds([]) }
+  }, [alertReadStorageKey])
+
+  const refreshAlerts = useCallback(async () => {
+    if (!getAdminToken()) return
+    setAlertsLoading(true)
+    try {
+      const result = await adminFetch("/admin/alerts")
+      if (result.ok) {
+        setAlerts(Array.isArray(result.data?.alerts) ? result.data.alerts : [])
+        setAlertActivity(Array.isArray(result.data?.activity) ? result.data.activity : [])
+        setAlertsError("")
+        setAlertsUpdatedAt(new Date().toISOString())
+      } else {
+        setAlertsError(result.data?.message || "Unable to load operational alerts.")
+      }
+    } catch (error) {
+      setAlertsError(error?.message || "Network error while loading operational alerts.")
+    } finally {
+      setAlertsLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!authed) return
+    refreshAlerts()
+    const timer = setInterval(refreshAlerts, 60000)
+    return () => clearInterval(timer)
+  }, [authed, refreshAlerts])
+
+  const markAlertRead = id => setReadAlertIds(previous => {
+    const next = [...new Set([...previous, id])].slice(-500)
+    try { localStorage.setItem(alertReadStorageKey, JSON.stringify(next)) } catch {}
+    return next
+  })
+  const markAllAlertsRead = () => setReadAlertIds(previous => {
+    const next = [...new Set([...previous, ...alerts.map(item => item.id)])].slice(-500)
+    try { localStorage.setItem(alertReadStorageKey, JSON.stringify(next)) } catch {}
+    return next
+  })
+  const unreadAlertCount = alerts.filter(item => !readAlertIds.includes(item.id)).length
 
   const signOut = () => {
     clearAdminSession()
@@ -1942,6 +2081,7 @@ export default function AdminPanel({ onClose }) {
     const has     = (...p) => isOwner || isSA || p.some(x => permissions.includes(x))
 
     return [
+      { id: "alerts",     label: "Notifications", icon: "bell", show: true },
       { id: "dashboard",  label: "Dashboard",     icon: "◈",  show: true },
       { id: "users",      label: "Users",          icon: "⊙",  show: has("view_users", "manage_users") },
       { id: "listings",   label: "Listings",       icon: "⊞",  show: has("view_listings", "manage_listings") },
@@ -2020,6 +2160,9 @@ export default function AdminPanel({ onClose }) {
           <h2>{tabLabel}</h2>
           <span>{adminUser?.name || adminUser?.email}{adminUser?.role ? ` · ${adminUser.role.replace("_", " ")}` : ""}</span>
         </div>
+        <button type="button" className="ad-alert-trigger" onClick={() => goTo("alerts")} aria-label={`Open notifications${unreadAlertCount ? `, ${unreadAlertCount} unread` : ""}`}>
+          <AIcon name="bell" size={18} /><span>Alerts</span>{unreadAlertCount > 0 && <b>{unreadAlertCount > 99 ? "99+" : unreadAlertCount}</b>}
+        </button>
         <span className="ad-live"><i />Live</span>
         <Badge label={tierMeta.label} color={tierMeta.color} dim={tierMeta.dim} />
       </header>
@@ -2030,9 +2173,10 @@ export default function AdminPanel({ onClose }) {
           <section className="sr-admin-section" aria-label="Current workspace">
             <div className="sr-breadcrumb">Silk Road GH / Administration / {tabLabel}</div>
             <h1>{tabLabel}</h1>
-            <p>{({dashboard:"Marketplace performance, recent activity and operational priorities.",users:"Review accounts, manage access and handle removals with full audit history.",listings:"Moderate marketplace listings and protect buyers from misleading offers.",orders:"Track transaction progress, escrow states and order exceptions.",riders:"Manage rider accounts and monitor operational availability.",deliveries:"Review delivery progress, fulfillment and OTP completion.",finance:"Review settlement reporting, revenue and payment exceptions.",security:"Investigate suspicious activity and access-related events.",admins:"Manage administrators and assign individual permissions with Owner approval.",audit:"Search administrative actions and accountability records.",commission:"Review current rates, upcoming changes and seller notices.","payment-settings":"Configure supported payment collection methods safely.",removed_records:"Review withdrawn accounts and listings; restore eligible records."})[tab] || "Manage this area of the marketplace."}</p>
+            <p>{({alerts:"Live operational alerts, unread signals and recent administrative activity.",dashboard:"Marketplace performance, recent activity and operational priorities.",users:"Review accounts, manage access and handle removals with full audit history.",listings:"Moderate marketplace listings and protect buyers from misleading offers.",orders:"Track transaction progress, escrow states and order exceptions.",riders:"Manage rider accounts and monitor operational availability.",deliveries:"Review delivery progress, fulfillment and OTP completion.",finance:"Review settlement reporting, revenue and payment exceptions.",security:"Investigate suspicious activity and access-related events.",admins:"Manage administrators and assign individual permissions with Owner approval.",audit:"Search administrative actions and accountability records.",commission:"Review current rates, upcoming changes and seller notices.","payment-settings":"Configure supported payment collection methods safely.",removed_records:"Review withdrawn accounts and listings; restore eligible records."})[tab] || "Manage this area of the marketplace."}</p>
           </section>
-          {tab === "dashboard"  && <DashboardTab go={goTo} />}
+          {tab === "alerts"     && <AlertsTab alerts={alerts} activity={alertActivity} loading={alertsLoading} error={alertsError} updatedAt={alertsUpdatedAt} onRefresh={refreshAlerts} readIds={readAlertIds} onRead={markAlertRead} onReadAll={markAllAlertsRead} go={goTo} />}
+          {tab === "dashboard"  && <DashboardTab go={goTo} alerts={alerts.filter(item => item.severity === "critical" || item.severity === "warning")} />}
           {tab === "users"      && <UsersTab />}
           {tab === "listings"   && <ListingsTab />}
           {tab === "orders"     && <OrdersTab />}
