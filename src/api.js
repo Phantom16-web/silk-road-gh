@@ -169,6 +169,31 @@ export const getListing = async (id) => {
   return res.json()
 }
 
+// Discovery analytics are deliberately fire-and-forget; tracking must never block a buyer.
+const getDiscoverySession = () => {
+  try {
+    let id = localStorage.getItem("sr_discovery_session")
+    if (!id) {
+      id = typeof crypto !== "undefined" && crypto.randomUUID
+        ? crypto.randomUUID()
+        : `sr-${Date.now()}-${Math.random().toString(36).slice(2)}`
+      localStorage.setItem("sr_discovery_session", id)
+    }
+    return id
+  } catch {
+    return `sr-${Date.now()}-${Math.random().toString(36).slice(2)}`
+  }
+}
+export const trackListingEvent = (id, event) => {
+  if (!id || !["impression", "detail", "save", "cart"].includes(event)) return
+  fetch(`${BASE_URL}/listings/${encodeURIComponent(id)}/engagement`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ event, sessionId: getDiscoverySession() }),
+    keepalive: true,
+  }).catch(() => {})
+}
+
 export const createListing = async (formData) => {
   const token = localStorage.getItem("silkroad_token")
   const res = await fetch(`${BASE_URL}/listings`, {
