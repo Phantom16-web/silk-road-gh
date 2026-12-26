@@ -1,7 +1,7 @@
 import { scopedKey } from "./sessionGuard"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom"
-import { getListings } from "./api"
+import { getListings, trackListingEvent } from "./api"
 import "./RentItems.css"
 
 const API = (import.meta.env.VITE_API_URL || "http://localhost:5000/api").replace(/\/$/, "")
@@ -133,6 +133,25 @@ export default function RentItems({ rate, initialListing = null }) {
     const text = `${item.title || ""} ${item.description || item.desc || ""} ${item.category || ""}`.toLowerCase()
     return matchesCategory && text.includes(query.trim().toLowerCase())
   }), [listings, category, query])
+
+  useEffect(() => {
+    if (typeof IntersectionObserver === "undefined") return
+    const nodes = Array.from(document.querySelectorAll("[data-discovery-rent-id]"))
+    const seen = new Set()
+    const observer = new IntersectionObserver(entries => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          const id = entry.target.getAttribute("data-discovery-rent-id")
+          if (id && !seen.has(id)) {
+            seen.add(id)
+            trackListingEvent(id, "impression")
+          }
+        }
+      })
+    }, { threshold: 0.35 })
+    nodes.forEach(node => observer.observe(node))
+    return () => observer.disconnect()
+  }, [visibleListings])
 
   async function loadListings() {
     setLoading(true)
@@ -509,15 +528,15 @@ export default function RentItems({ rate, initialListing = null }) {
             {listings.length > 0 && <button className="rent-btn dark" onClick={() => { setQuery(""); setCategory("All") }}>Clear filters</button>}
             <button className="rent-btn gold" onClick={loadListings}>Refresh listings</button>
           </div> : <div className="rent-grid">
-            {visibleListings.map(item => <article className="rent-card" key={identity(item)}>
-              <button type="button" className="rent-card-photo" onClick={() => open(item)} aria-label={`View ${item.title}`}>
+            {visibleListings.map(item => <article className="rent-card" key={identity(item)} data-discovery-rent-id={item._id}>
+              <button type="button" className="rent-card-photo" onClick={() => { trackListingEvent(item._id, "detail"); open(item) }} aria-label={`View ${item.title}`}>
                 {item.image ? <img src={item.image} alt={item.title || "Rental item"} loading="lazy" /> : <span className="rent-no-photo">SILK ROAD<br/>RENTALS</span>}
                 <span className="rent-photo-tag">{item.category || "Campus essential"}</span>
               </button>
               <div className="rent-card-body">
                 <div className="rent-card-title"><h3>{item.title}</h3><span>RENTAL</span></div>
                 <p className="rent-card-condition">{item.condition || "Condition to be confirmed with owner"}</p>
-                <div className="rent-card-bottom"><div><strong>{money(item.dailyRate)}</strong><small>per day</small></div><button type="button" className="rent-btn dark" onClick={() => open(item)}>View item <span>↗</span></button></div>
+                <div className="rent-card-bottom"><div><strong>{money(item.dailyRate)}</strong><small>per day</small></div><button type="button" className="rent-btn dark" onClick={() => { trackListingEvent(item._id, "detail"); open(item) }}>View item <span>↗</span></button></div>
               </div>
             </article>)}
           </div>}
