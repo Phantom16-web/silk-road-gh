@@ -35,6 +35,7 @@ function dayLabel(value) {
 function useNotifications(audience, userId) {
   const cfg = AUDIENCES[audience] || AUDIENCES.user
   const [server, setServer] = useState([])
+  const [commission, setCommission] = useState([])
   const [legacyTick, setLegacyTick] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(false)
@@ -47,15 +48,34 @@ function useNotifications(audience, userId) {
       const response = await fetch(`${API_URL}${cfg.endpoint}?limit=60`, { headers: headers() })
       if (!response.ok) throw new Error("load failed")
       const data = await response.json()
-      setServer((data.notifications || []).map(fromServer)); setError(false)
+      setServer((data.notifications || []).map(fromServer))
+      setError(false)
     } catch { setError(true) }
     finally { setLoading(false) }
+
+    // This feed is independent of the ordinary notification endpoint. A failure in
+    // one must not prevent sellers from seeing the other.
+    if (audience === "user") {
+      try {
+        const noticeResponse = await fetch(`${API_URL}/commission/seller/notices?limit=60`, { headers: headers(), cache: "no-store" })
+        if (noticeResponse.ok) {
+          const noticeData = await noticeResponse.json()
+          setCommission((noticeData.notices || []).map(n => ({
+            id: `commission-${n._id}`, commissionId: String(n._id), type: "commission_notice",
+            title: n.title || "Platform commission update", message: n.message || "",
+            createdAt: n.createdAt, unread: !n.readAt, legacy: false, commission: true,
+          })))
+        }
+      } catch { /* ordinary notifications remain available if this separate feed is temporarily down */ }
+    } else {
+      setCommission([])
+    }
     if (audience === "user" && userId) refreshSellerNotifications(userId)
   }, [audience, cfg, headers, userId])
 
   useEffect(() => {
     const first = setTimeout(load, 0)
-    const timer = setInterval(load, 60000)
+    const timer = setInterval(load, 30000)
     const onLive = event => {
       const d = event.detail || {}
       if (!d.notificationId) return
@@ -71,14 +91,22 @@ function useNotifications(audience, userId) {
 
   const items = useMemo(() => {
     const legacy = audience === "user" && userId ? getSellerNotifications(userId).map(fromLegacy) : []
-    return [...server, ...legacy].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+    return [...server, ...commission, ...legacy].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [server, legacyTick, audience, userId])
+  }, [server, commission, legacyTick, audience, userId])
   const unread = items.filter(n => n.unread).length
 
   const markRead = async item => {
     if (!item.unread) return
-    if (item.legacy) { markAllNotificationsRead(userId); return }
+    if (item.legacy) { markAllNotificationsRead(userId); setLegacyTick(x => x + 1); return }
+    if (item.commission) {
+      setCommission(prev => prev.map(n => n.id === item.id ? { ...n, unread: false } : n))
+      try {
+        const response = await fetch(`${API_URL}/commission/seller/notices/${encodeURIComponent(item.commissionId)}/read`, { method: "POST", headers: headers() })
+        if (!response.ok) throw new Error("Could not mark commission notice as read")
+      } catch { load() }
+      return
+    }
     setServer(prev => prev.map(n => n.id === item.id ? { ...n, unread: false } : n))
     try {
       const response = await fetch(`${API_URL}${cfg.endpoint}/${encodeURIComponent(item.id)}/read`, { method: "PUT", headers: headers() })
@@ -88,22 +116,30 @@ function useNotifications(audience, userId) {
   const markAll = async () => {
     setServer(prev => prev.map(n => ({ ...n, unread: false })))
     if (audience === "user" && userId) markAllNotificationsRead(userId)
+    const unreadCommission = commission.filter(n => n.unread)
+    setCommission(prev => prev.map(n => ({ ...n, unread: false })))
     try {
       const response = await fetch(`${API_URL}${cfg.endpoint}/read-all`, { method: "PUT", headers: headers() })
       if (!response.ok) throw new Error("Could not mark all notifications as read")
+      if (audience === "user") {
+        await Promise.all(unreadCommission.map(n => fetch(`${API_URL}/commission/seller/notices/${encodeURIComponent(n.commissionId)}/read`, { method: "POST", headers: headers() })))
+      }
     } catch { load() }
   }
+  const clearableCount = items.filter(n => !n.commission).length
   const clearAll = async () => {
     const response = await fetch(`${API_URL}${cfg.endpoint}/clear`, { method: "DELETE", headers: headers() })
     if (!response.ok) throw new Error("Could not clear notifications")
     setServer([])
+    // Commission notices are retained as policy records; clearing the general inbox
+    // must not erase or hide those notices.
     if (audience === "user" && userId) {
       const cleared = await clearSellerNotifications(userId)
       if (!cleared) throw new Error("Seller order notifications could not be cleared")
     }
     setLegacyTick(x => x + 1)
   }
-  return { items, unread, loading, error, fresh, reload: load, markRead, markAll, clearAll }
+  return { items, unread, clearableCount, loading, error, fresh, reload: load, markRead, markAll, clearAll }
 }
 
 function EmptyArt() {
@@ -116,7 +152,7 @@ function EmptyArt() {
 
 export function NotificationBell({ sellerId, userId, audience = "user", onClick, variant = "bell" }) {
   const id = userId || sellerId
-  const { items, unread, loading, error, fresh, reload, markRead, markAll, clearAll } = useNotifications(audience, id)
+  const { items, unread, clearableCount, loading, error, fresh, reload, markRead, markAll, clearAll } = useNotifications(audience, id)
   const [open, setOpen] = useState(false)
   const [tab, setTab] = useState("all")
   const [ringing, setRinging] = useState(false)
@@ -141,7 +177,7 @@ export function NotificationBell({ sellerId, userId, audience = "user", onClick,
   const groups = []
   shown.forEach(n => { const label = dayLabel(n.createdAt); const last = groups[groups.length - 1]; if (last && last.label === label) last.rows.push(n); else groups.push({ label, rows: [n] }) })
   const handleClear = async () => {
-    if (clearing || items.length === 0) return
+    if (clearing || clearableCount === 0) return
     setClearing(true); setClearError("")
     try { await clearAll() }
     catch (err) { setClearError(err.message || "Could not clear notifications. Please retry."); await reload() }
@@ -197,7 +233,7 @@ export function NotificationBell({ sellerId, userId, audience = "user", onClick,
         </div>
         <footer className="nc-foot">
           <button type="button" className="nc-ghost" disabled={unread === 0} onClick={markAll}><Icon name="checks" size={17} />Mark all as read</button>
-          <button type="button" className="nc-ghost" disabled={items.length === 0 || clearing} onClick={handleClear}>{clearing ? "Clearing…" : "Clear notifications"}</button>
+          <button type="button" className="nc-ghost" disabled={clearableCount === 0 || clearing} onClick={handleClear}>{clearing ? "Clearing…" : "Clear other notifications"}</button>
           {onClick && <button type="button" className="nc-solid" onClick={() => { setOpen(false); onClick() }}>My account</button>}
         </footer>
         {selectedNotification && <div className="nc-detail-layer" role="presentation" onClick={() => setSelectedNotification(null)}>
@@ -220,3 +256,4 @@ export function NotificationBell({ sellerId, userId, audience = "user", onClick,
 }
 
 export const RiderNotificationBell = props => <NotificationBell audience="rider" {...props} />
+
