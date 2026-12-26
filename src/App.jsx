@@ -696,7 +696,7 @@ function App() {
                 {dropdownResults.map(item => (
                   <div key={item.id} className="sr-drop-item" role="option" onClick={() => { setShowDropdown(false); openListing(item.id) }}>
                     <img src={item.image || "/favicon.svg"} alt="" />
-                    <div className="t"><b style={{ color: "var(--sr-ink)", display: "block", opacity: 1, visibility: "visible" }}>{item.title}</b><span>{item.category}</span></div>
+                    <div className="t"><b style={{ color: "#F5F1E8", display: "block", opacity: 1, visibility: "visible", fontSize: "14px", fontWeight: 700, lineHeight: 1.35, textShadow: "0 1px 2px rgba(0,0,0,.35)" }}>{item.title}</b><span>{item.category}</span></div>
                     <span className="sr-tag" style={{ "--c": SECTION_COLOR[item.section] }}>{SECTION_LABEL[item.section].split(" ").slice(1).join(" ")}</span>
                   </div>
                 ))}
@@ -1050,3 +1050,4 @@ function App() {
   )
 }
 export default App
+
