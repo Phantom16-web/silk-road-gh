@@ -625,10 +625,19 @@ function App() {
     if (e.key === "Enter") openSearchResults()
     else if (e.key === "Escape") setShowDropdown(false)
   }
-  const dropdownResults = dbSearchResults.map(item => ({
-    id: item._id, imageId: item._id, title: item.title, category: item.category,
-    section: item.type === 'product' ? 'buy' : item.type, image: item.image
-  })).slice(0, 8)
+  const dropdownResults = dbSearchResults.map(item => {
+    const title = [item?.title, item?.name, item?.productName, item?.listingTitle, item?.label]
+      .find(value => typeof value === "string" && value.trim())
+    const type = item?.type || item?.listingType || "product"
+    return {
+      id: item?._id || item?.id,
+      imageId: item?._id || item?.id,
+      title: title ? title.trim() : "Untitled listing",
+      category: item?.category || item?.subcategory || "Marketplace listing",
+      section: type === "product" ? "buy" : type,
+      image: item?.image || item?.images?.[0]?.url || item?.images?.[0] || ""
+    }
+  }).filter(item => item.id).slice(0, 8)
   if (riderUser) {
     return (
       <>
@@ -687,7 +696,7 @@ function App() {
                 {dropdownResults.map(item => (
                   <div key={item.id} className="sr-drop-item" role="option" onClick={() => { setShowDropdown(false); openListing(item.id) }}>
                     <img src={item.image || "/favicon.svg"} alt="" />
-                    <div className="t"><b>{item.title}</b><span>{item.category}</span></div>
+                    <div className="t"><b style={{ color: "var(--sr-ink)", display: "block", opacity: 1, visibility: "visible" }}>{item.title}</b><span>{item.category}</span></div>
                     <span className="sr-tag" style={{ "--c": SECTION_COLOR[item.section] }}>{SECTION_LABEL[item.section].split(" ").slice(1).join(" ")}</span>
                   </div>
                 ))}
