@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { listingPath } from './router'
+import { trackListingEvent } from './api'
 
 const API = (import.meta.env.VITE_API_URL || 'http://localhost:5000/api').replace(/\/$/, '')
 const TYPES = [{ value: '', label: 'Everything' }, { value: 'product', label: 'Buy' }, { value: 'rent', label: 'Rent' }, { value: 'service', label: 'Services' }]
@@ -22,13 +23,34 @@ function chipLabel({ kind, value }) {
 }
 
 function ResultCard({ item, onOpen }) {
+  const cardRef = useRef(null)
+  const impressionSent = useRef(false)
   const price = item.type === 'rent' ? item.dailyRate : item.price
+  useEffect(() => {
+    if (!item?._id || !cardRef.current || impressionSent.current) return
+    if (typeof IntersectionObserver === "undefined") {
+      impressionSent.current = true
+      trackListingEvent(item._id, "impression")
+      return
+    }
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting) && !impressionSent.current) {
+        impressionSent.current = true
+        trackListingEvent(item._id, "impression")
+        observer.disconnect()
+      }
+    }, { threshold: 0.35 })
+    observer.observe(cardRef.current)
+    return () => observer.disconnect()
+  }, [item?._id])
   // A real link: tap to open, long-press / right-click to copy the address, middle-click for a new tab.
   return <a
+    ref={cardRef}
     href={listingPath(item._id)}
     onClick={e => {
       if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
       e.preventDefault()
+      trackListingEvent(item._id, "detail")
       onOpen(item)
     }}
     style={{ ...btn, padding: 0, overflow: 'hidden', textAlign: 'left', textDecoration: 'none', display: 'block' }}
