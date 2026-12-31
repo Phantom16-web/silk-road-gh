@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react"
 import "./AccountStyles.css"
 import "./SellerStudio.css"
+import "./AccountPolish.css"
 import { AIcon } from "./AccountIcons"
 import { CountMoney, AreaChart, Donut, Bars } from "./accountKit"
 import { cedi, cediShort, apiJson, timeAgo, orderStage } from "./accountUtils"
@@ -14,7 +15,6 @@ import { getSellerNotifications } from "./OrderTracker"
 const UNIS = ["KNUST", "UG Legon", "Ashesi", "UDS", "UCC", "GIJ", "UHAS", "Other"]
 const greeting = () => { const h = new Date().getHours(); return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening" }
 
-// A buyer's view of where their purchase is.
 function purchaseStatus(o) {
   if (o.cancelled || o.status === "Cancelled") return { label: "Cancelled", tone: "red" }
   if (o.paymentStatus === "released" || o.paymentStatus === "release_pending") return { label: "Completed", tone: "green" }
@@ -29,26 +29,21 @@ function isAbandonedSellerOrder(order) {
   if (!order || order.sellerDismissedAt) return false
   const payment = String(order.paymentStatus || "").toLowerCase()
   const fulfillment = String(order.fulfillmentStatus || "").toLowerCase()
-
-  // A pending checkout is cleanable only in the TEST environment and only
-  // before payment verification or any fulfilment activity has begun.
   const abandonedTestCheckout = order.environment === "testing" &&
     payment === "pending" &&
     fulfillment === "pending_payment" &&
     !order.paymentVerifiedAt &&
     order.cancelled !== true &&
     order.isSimulatedPayment !== true
-
   const terminalFailure = ["failed", "refunded"].includes(payment) &&
     (order.cancelled === true || fulfillment === "cancelled" || payment === "failed")
-
   return abandonedTestCheckout || (terminalFailure &&
     !["refund_pending", "release_pending", "disputed", "released"].includes(payment) &&
     !["paid", "awaiting_delivery", "delivery_in_progress", "delivered_pending_otp", "completed", "disputed"].includes(fulfillment))
 }
 
 function abandonedReason(order) {
-  if (order.environment === "testing" && order.paymentStatus === "pending") return "Unfinished test checkout. No payment has been verified." 
+  if (order.environment === "testing" && order.paymentStatus === "pending") return "Unfinished test checkout. No payment has been verified."
   return order.failureReason || order.paymentFailureReason || order.cancelReason || order.cancellationReason ||
     (order.paymentStatus === "failed" ? "Payment failed or was not completed." :
       order.paymentStatus === "refunded" ? "Order was cancelled and refunded." :
@@ -65,7 +60,7 @@ export default function Account({ user, onSignOut, onClose, onUserUpdate, onSell
   const [payout, setPayout] = useState(null)
   const [pendingReviews, setPendingReviews] = useState({ orders: [], tags: null })
   const [reputation, setReputation] = useState(null)
-  const [rating, setRating] = useState(null) // the order currently being rated
+  const [rating, setRating] = useState(null)
   const [loading, setLoading] = useState(true)
   const [orderFilter, setOrderFilter] = useState("active")
   const [abandonedBusy, setAbandonedBusy] = useState(false)
@@ -86,8 +81,8 @@ export default function Account({ user, onSignOut, onClose, onUserUpdate, onSell
     if (pay.status === "fulfilled") setPayout(pay.value)
     setLoading(false)
   }, [user._id])
+
   useEffect(() => { const t = setTimeout(loadAll, 0); return () => clearTimeout(t) }, [loadAll])
-  // Stay live: any notification (new order, rider accepted, delivery confirmed, payout sent) refreshes the numbers.
   useEffect(() => {
     let timer
     const refresh = () => { clearTimeout(timer); timer = setTimeout(loadAll, 700) }
@@ -97,7 +92,6 @@ export default function Account({ user, onSignOut, onClose, onUserUpdate, onSell
   }, [loadAll])
   useEffect(() => { scroller.current?.scrollTo({ top: 0, behavior: "smooth" }) }, [tab])
 
-  // Grouped (Paystack) orders plus older manual-payment orders, de-duplicated.
   const allSales = useMemo(() => {
     const ids = new Set(seller.map(o => o.orderId))
     const legacy = legacySelling.filter(o => !ids.has(String(o._id)) && ["escrow_held", "release_pending", "released"].includes(o.paymentStatus))
@@ -108,11 +102,16 @@ export default function Account({ user, onSignOut, onClose, onUserUpdate, onSell
   const stats = useMemo(() => {
     const sum = f => allSales.filter(f).reduce((s, o) => s + Number(o.sellerAmount || 0), 0)
     const days = Array.from({ length: 14 }, (_, i) => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - (13 - i)); return d })
-    const timeline = days.map(d => ({ label: d.toLocaleDateString([], { day: "numeric", month: "short" }), value: allSales.filter(o => { const c = new Date(o.createdAt); c.setHours(0, 0, 0, 0); return c.getTime() === d.getTime() }).reduce((s, o) => s + Number(o.sellerAmount || 0), 0) }))
-    const byItem = {}; allSales.forEach(o => { byItem[o.itemTitle] = (byItem[o.itemTitle] || 0) + Number(o.sellerAmount || 0) })
+    const timeline = days.map(d => ({ label: d.toLocaleDateString([], { day: "numeric", month: "short" }), value: allSales.filter(o => { const c = new Date(o.createdAt); c.setHours(0, 0, 0, 0); return c.getTime() === d.getTime() && ["released", "release_pending"].includes(o.paymentStatus) }).reduce((s, o) => s + Number(o.sellerAmount || 0), 0) }))
+    const byItem = {}
+    allSales.filter(o => ["released", "release_pending"].includes(o.paymentStatus)).forEach(o => { byItem[o.itemTitle] = (byItem[o.itemTitle] || 0) + Number(o.sellerAmount || 0) })
     return {
-      earned: sum(o => o.paymentStatus === "released"), escrow: sum(o => o.paymentStatus === "escrow_held"), releasing: sum(o => o.paymentStatus === "release_pending"),
-      count: allSales.length, timeline, weekTotal: timeline.slice(-7).reduce((s, p) => s + p.value, 0),
+      earned: sum(o => o.paymentStatus === "released"),
+      escrow: sum(o => o.paymentStatus === "escrow_held"),
+      releasing: sum(o => o.paymentStatus === "release_pending"),
+      count: allSales.length,
+      timeline,
+      weekTotal: timeline.slice(-7).reduce((s, p) => s + p.value, 0),
       pipeline: [
         { label: "Awaiting delivery", value: allSales.filter(o => o.paymentStatus === "escrow_held").length, color: "#e4c892" },
         { label: "Releasing", value: allSales.filter(o => o.paymentStatus === "release_pending").length, color: "#58a9e0" },
@@ -128,6 +127,7 @@ export default function Account({ user, onSignOut, onClose, onUserUpdate, onSell
   void notifTick
   const abandonedOrders = useMemo(() => legacySelling.filter(isAbandonedSellerOrder), [legacySelling])
   const visibleSales = seller.filter(o => orderFilter === "all" ? true : orderFilter === "done" ? o.paymentStatus === "released" : orderFilter === "abandoned" ? false : o.paymentStatus !== "released")
+
   const clearOneAbandoned = async id => {
     if (abandonedBusy) return
     setAbandonedBusy(true); setAbandonedError("")
@@ -238,7 +238,6 @@ export default function Account({ user, onSignOut, onClose, onUserUpdate, onSell
   </div>
 }
 
-// ── Overview ──────────────────────────────────────────────────────────────────
 function Overview({ user, stats, loading, needsAction, needsCode, payout, go, toRate = [], onRate, reputation }) {
   const kpis = [
     { label: "Paid out to you", value: stats.earned, icon: "wallet", tone: "green" },
@@ -251,13 +250,14 @@ function Overview({ user, stats, loading, needsAction, needsCode, payout, go, to
     ...toRate.slice(0, 2).map(o => ({ key: `r${o.orderId}`, icon: "star", title: `Rate your delivery: ${o.itemTitle}`, sub: "Takes about 10 seconds", onClick: () => onRate(o) })),
     ...(payout && !payout.configured ? [{ key: "payout", icon: "wallet", title: "Add your payout account", sub: "So your money can be sent automatically", go: "payouts" }] : []),
   ]
+  const proceeds = stats.earned + stats.releasing + stats.escrow
   return <div className="ac-stack">
     <section className="ac-hero">
       <div className="glow" aria-hidden="true" />
       <div className="ac-hero-top"><div><span className="ac-eyebrow">{new Date().toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" }).toUpperCase()}</span>
-        <h2>{greeting()}, {user.name?.split(" ")[0]}</h2><p>{stats.weekTotal > 0 ? `You made ${cedi(stats.weekTotal)} in sales this week.` : "Your sales dashboard updates live as orders come in."}</p></div>
+        <h2>{greeting()}, {user.name?.split(" ")[0]}</h2><p>{stats.weekTotal > 0 ? `You made ${cedi(stats.weekTotal)} in seller proceeds this week.` : "Your sales dashboard updates live as orders come in."}</p></div>
         <div className="ac-avatar big" style={user.profileImage ? { backgroundImage: `url(${user.profileImage})`, backgroundSize: "cover", backgroundPosition: "center", color: "transparent" } : {}}>{user.profileImage ? "" : user.name?.[0]?.toUpperCase()}</div></div>
-      <div className="ac-hero-total"><small>Lifetime earnings</small><b><CountMoney value={stats.earned + stats.releasing + stats.escrow} /></b><span>{stats.count} {stats.count === 1 ? "order" : "orders"}</span></div>
+      <div className="ac-hero-total"><small>Total seller proceeds</small><b><CountMoney value={proceeds} /></b><span>{stats.count} {stats.count === 1 ? "order" : "orders"} · paid, releasing and held</span></div>
     </section>
 
     <div className="ac-kpis">{kpis.map(k => <div key={k.label} className={`ac-kpi tone-${k.tone}`}><span className="ic"><AIcon name={k.icon} size={18} /></span><small>{k.label}</small><b><CountMoney value={k.value} short /></b></div>)}</div>
@@ -273,7 +273,7 @@ function Overview({ user, stats, loading, needsAction, needsCode, payout, go, to
         {r.comment && <p>{r.comment}</p>}{r.tags?.length > 0 && <div className="tags">{r.tags.map(t => <span key={t}>{t}</span>)}</div>}</li>)}</ul>
     </section>}
 
-    <section className="ac-card"><header className="ac-card-head"><div><h3>Sales, last 14 days</h3><p>What you’ve earned from orders, day by day.</p></div><span className="ac-chip gold"><AIcon name="trend" size={13} /> {cediShort(stats.weekTotal)} this week</span></header>
+    <section className="ac-card"><header className="ac-card-head"><div><h3>Seller proceeds, last 14 days</h3><p>Released and releasing proceeds, day by day.</p></div><span className="ac-chip gold"><AIcon name="trend" size={13} /> {cediShort(stats.weekTotal)} this week</span></header>
       {loading ? <div className="ac-skel flat" /> : <AreaChart points={stats.timeline} />}</section>
 
     <div className="ac-grid2">
@@ -284,7 +284,6 @@ function Overview({ user, stats, loading, needsAction, needsCode, payout, go, to
   </div>
 }
 
-// ── Listings ──────────────────────────────────────────────────────────────────
 function ListingsTab({ listings, setListings, loading }) {
   const [editing, setEditing] = useState(null)
   const [draft, setDraft] = useState({})
@@ -312,7 +311,7 @@ function ListingsTab({ listings, setListings, loading }) {
       if (!updated || updated.message || !updated._id) throw new Error(updated?.message || "The server did not confirm the update.")
       setListings(cur => cur.map(x => x._id === updated._id ? updated : x)); setEditing(null)
     } catch (err) { setError(err.message || "Could not update listing.") }
-    setSaving(false)
+    finally { setSaving(false) }
   }
   const remove = async id => {
     if (!window.confirm("Remove this listing?")) return
@@ -343,7 +342,6 @@ function ListingsTab({ listings, setListings, loading }) {
   </div>
 }
 
-// ── Profile & security ────────────────────────────────────────────────────────
 function ProfileTab({ user, onUserUpdate }) {
   const [form, setForm] = useState({ name: user.name, university: user.university || "", phone: user.phone || "", bio: user.bio || "" })
   const [errors, setErrors] = useState({})
@@ -356,23 +354,16 @@ function ProfileTab({ user, onUserUpdate }) {
     const file = event.target.files?.[0]
     event.target.value = ""
     if (!file) return
-    if (!file.type.startsWith("image/") || file.size > 5 * 1024 * 1024) {
-      setAvatarError("Choose an image under 5 MB.")
-      return
-    }
+    if (!file.type.startsWith("image/") || file.size > 5 * 1024 * 1024) { setAvatarError("Choose an image under 5 MB."); return }
     setAvatarBusy(true); setAvatarError("")
-    try {
-      const data = await uploadProfileImage(file)
-      onUserUpdate({ ...user, profileImage: data.profileImage })
-    } catch (e) { setAvatarError(e.message || "Could not update profile photo.") }
+    try { const data = await uploadProfileImage(file); onUserUpdate({ ...user, profileImage: data.profileImage }) }
+    catch (e) { setAvatarError(e.message || "Could not update profile photo.") }
     finally { setAvatarBusy(false) }
   }
   const clearAvatar = async () => {
     setAvatarBusy(true); setAvatarError("")
-    try {
-      await removeProfileImage()
-      onUserUpdate({ ...user, profileImage: null })
-    } catch (e) { setAvatarError(e.message || "Could not remove profile photo.") }
+    try { await removeProfileImage(); onUserUpdate({ ...user, profileImage: null }) }
+    catch (e) { setAvatarError(e.message || "Could not remove profile photo.") }
     finally { setAvatarBusy(false) }
   }
   const save = async () => {
@@ -383,11 +374,11 @@ function ProfileTab({ user, onUserUpdate }) {
     setSaving(true); setError("")
     try {
       const data = await updateProfile({ name: form.name, university: form.university, phone: form.phone, bio: form.bio })
-      if (data.message) { setError(data.message); setSaving(false); return }
+      if (data.message) { setError(data.message); return }
       onUserUpdate({ ...user, name: data.name, university: data.university, phone: data.phone, bio: data.bio })
       setSaved(true); setTimeout(() => setSaved(false), 2500)
     } catch { setError("Something went wrong.") }
-    setSaving(false)
+    finally { setSaving(false) }
   }
   return <section className="ac-card ac-form"><div className="ac-profile-head"><div className="ac-avatar big" style={user.profileImage ? { backgroundImage: `url(${user.profileImage})`, backgroundSize: "cover", backgroundPosition: "center", color: "transparent" } : {}}>{user.profileImage ? "" : user.name?.[0]?.toUpperCase()}</div><div><h3>{user.name}</h3><p>{user.email}</p><label className="ac-btn ghost" style={{ display: "inline-flex", marginTop: 8, cursor: "pointer" }}>{avatarBusy ? "Updating…" : "Change profile photo"}<input type="file" accept="image/*" onChange={changeAvatar} disabled={avatarBusy} style={{ display: "none" }} /></label>{user.profileImage && <button type="button" className="ac-btn ghost" onClick={clearAvatar} disabled={avatarBusy} style={{ marginLeft: 7 }}>Remove</button>}{avatarError && <small style={{ display: "block", color: "#fca5a5", marginTop: 6 }}>{avatarError}</small>}</div></div>
     <label className="ac-field"><span>Full name</span><input className="ac-input" value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} />{errors.name && <em>{errors.name}</em>}</label>
@@ -411,7 +402,7 @@ function SecurityTab({ onSignOut }) {
       const data = await changePassword(pw)
       if (data.message === "Password updated successfully.") { setPwSaved(true); setPw(""); setPw2(""); setTimeout(() => setPwSaved(false), 2500) } else setPwErr(data.message || "Something went wrong.")
     } catch { setPwErr("Something went wrong.") }
-    setPwBusy(false)
+    finally { setPwBusy(false) }
   }
   const del = async () => {
     if (!confirm) { setConfirm(true); return }
@@ -420,7 +411,7 @@ function SecurityTab({ onSignOut }) {
       const data = await deleteAccount()
       if (data.message === "Account deleted successfully.") { localStorage.removeItem("silkroad_token"); onSignOut() } else setDelErr(data.message || "Something went wrong.")
     } catch { setDelErr("Something went wrong.") }
-    setDelBusy(false)
+    finally { setDelBusy(false) }
   }
   return <div className="ac-stack">
     <section className="ac-card ac-form"><header className="ac-card-head"><div><h3>Change password</h3><p>Use at least 6 characters.</p></div></header>
@@ -435,4 +426,3 @@ function SecurityTab({ onSignOut }) {
     <p className="ac-fine">Signed in on this device. <button type="button" className="ac-link" onClick={onSignOut}>Sign out</button></p>
   </div>
 }
-void timeAgo
