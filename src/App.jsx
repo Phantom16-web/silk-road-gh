@@ -28,7 +28,7 @@ import { useRoute, navigate, listingPath, goBackOrHome } from "./router"
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000/api"
 const SECTION_LABEL = { buy: "🛒 Buy Products", rent: "📦 Rent Items", service: "🛠️ Request Service" }
 const SECTION_COLOR = { buy: "#c8a97e", rent: "#93c5fd", service: "#c8a97e" }
-const PAGE_SIZE = 16
+const PAGE_SIZE = 24
 const DEFAULT_SITE_SETTINGS = {
   contactPhone:    "054 388 3608",
   contactWhatsApp: "233543883608",
@@ -286,8 +286,6 @@ function App() {
   const [dbSearchResults, setDbSearchResults] = useState([])
   const [searchLoading, setSearchLoading]     = useState(false)
   const searchDebounceRef     = useRef(null)
-  const bottomReachedTimerRef = useRef(null)
-  const isAtBottomRef         = useRef(false)
   const searchRef             = useRef(null)
   const displayListings = dbListings
   const hasMore = hasMoreListings
@@ -352,31 +350,6 @@ function App() {
     if (activePage === "buy") fetchListings(1, true)
   }, [activePage])
 
-  useEffect(() => {
-    const handleScroll = () => {
-      const atBottom =
-        window.scrollY + window.innerHeight >=
-        document.documentElement.scrollHeight - 10
-
-      if (atBottom && hasMore && !loadingMore && !listingsLoading && activePage === "buy") {
-        if (!isAtBottomRef.current) {
-          isAtBottomRef.current = true
-          bottomReachedTimerRef.current = setTimeout(() => {
-            if (isAtBottomRef.current) fetchListings(listingsPage + 1)
-          }, 700)
-        }
-      } else {
-        isAtBottomRef.current = false
-        if (bottomReachedTimerRef.current) clearTimeout(bottomReachedTimerRef.current)
-      }
-    }
-
-    window.addEventListener("scroll", handleScroll, { passive: true })
-    return () => {
-      window.removeEventListener("scroll", handleScroll)
-      if (bottomReachedTimerRef.current) clearTimeout(bottomReachedTimerRef.current)
-    }
-  }, [hasMore, loadingMore, listingsLoading, activePage, listingsPage])
   useEffect(() => {
     if (!searchQuery.trim()) { setDbSearchResults([]); setSearchLoading(false); return }
     const ctrl = new AbortController()
@@ -791,7 +764,7 @@ function App() {
             </div>
 
             <div className="sr-sectionhead" id="sr-listings">
-              <div><h3>Fresh on the marketplace</h3><p>Handpicked by students, delivered to your hostel.</p></div>
+              <div><h3>Discover the marketplace</h3><p>Explore student listings, compare your options, and find what you need on campus.</p></div>
               <LiveRate rate={rate} loading={rateLoading} at={rateAt} onRefresh={fetchRate} />
             </div>
 
@@ -829,8 +802,16 @@ function App() {
                 )}
               </div>
             )}
-            {loadingMore && <div className="sr-more">Loading more listings...</div>}
-            {!listingsLoading && !listingError && !hasMore && displayListings.length > PAGE_SIZE && <div className="sr-more">You’ve seen all listings</div>}
+            {!listingsLoading && !listingError && hasMore && displayListings.length > 0 && (
+              <div className="sr-load-more-wrap">
+                <button type="button" className="sr-load-more" disabled={loadingMore} onClick={() => fetchListings(listingsPage + 1)}>
+                  {loadingMore ? "Loading products…" : "Load more products"}
+                  {!loadingMore && <AIcon name="arrow" size={16} stroke={2.4} />}
+                </button>
+                <span>Showing {displayListings.length} products</span>
+              </div>
+            )}
+            {!listingsLoading && !listingError && !hasMore && displayListings.length > 0 && <div className="sr-more">You’ve reached the end of the marketplace listings.</div>}
           </div>
         )}
         {activePage === "rent" && <RentItems key={`rent-${pageEpoch}`} rate={rate} initialListing={selectedSearchListing?.type === "rent" ? selectedSearchListing : null} />}
