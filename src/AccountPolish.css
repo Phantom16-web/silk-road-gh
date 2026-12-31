@@ -281,62 +281,95 @@
 }
 
 
-/* Sign-out visibility and sidebar layout safeguard */
+/* Sign-out: reserve a full-size, unclipped footer row in the desktop rail. */
 .ac-root .ac-rail {
+  box-sizing: border-box !important;
   display: flex !important;
   flex-direction: column !important;
-  min-height: 0;
+  min-height: 0 !important;
+  overflow: visible !important;
 }
 .ac-root .ac-rail > nav {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  flex: 1 1 0% !important;
+  min-height: 0 !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
 }
-.ac-root .ac-rail > .ac-signout {
+.ac-root .ac-rail > button.ac-signout {
+  box-sizing: border-box !important;
   display: flex !important;
-  visibility: visible !important;
+  flex: 0 0 52px !important;
+  align-self: stretch !important;
+  width: auto !important;
+  min-width: 0 !important;
+  min-height: 52px !important;
+  height: 52px !important;
+  margin: 10px 14px 14px !important;
+  padding: 0 16px !important;
+  gap: 12px !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  overflow: visible !important;
+  white-space: nowrap !important;
+  font-size: 13px !important;
+  line-height: 1.25 !important;
+  font-weight: 650 !important;
+  letter-spacing: .01em !important;
+  text-indent: 0 !important;
+  color: #f0d5b0 !important;
+  background: rgba(215, 185, 130, .11) !important;
+  border: 1px solid rgba(215, 185, 130, .38) !important;
+  border-radius: 12px !important;
   opacity: 1 !important;
-  position: relative;
-  z-index: 3;
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 12px;
-  width: calc(100% - 24px);
-  min-height: 46px;
-  margin: 12px;
-  padding: 0 14px;
-  border: 1px solid rgba(215, 185, 130, .22);
-  border-radius: 12px;
-  background: rgba(215, 185, 130, .07);
-  color: #e5d4b2 !important;
-  font: inherit;
-  font-weight: 600;
-  text-align: left;
-  cursor: pointer;
+  visibility: visible !important;
+  position: relative !important;
+  z-index: 20 !important;
+  cursor: pointer !important;
 }
-.ac-root .ac-rail > .ac-signout svg {
-  flex: 0 0 auto;
-  color: #d7b982;
+.ac-root .ac-rail > button.ac-signout > svg {
+  display: block !important;
+  flex: 0 0 20px !important;
+  width: 20px !important;
+  height: 20px !important;
+  min-width: 20px !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+  color: #e0bd83 !important;
 }
-.ac-root .ac-rail > .ac-signout:hover {
-  background: rgba(215, 185, 130, .13);
-  border-color: rgba(215, 185, 130, .4);
+.ac-root .ac-rail > button.ac-signout:hover {
+  background: rgba(215, 185, 130, .18) !important;
+  border-color: rgba(215, 185, 130, .58) !important;
 }
-.ac-root .ac-rail > .ac-signout:focus-visible {
-  outline: 2px solid #d7b982;
-  outline-offset: 3px;
+.ac-root .ac-rail > button.ac-signout:focus-visible {
+  outline: 2px solid #d7b982 !important;
+  outline-offset: 3px !important;
 }
 @media (max-width: 760px) {
   .ac-root .ac-rail { display: none !important; }
   .ac-root .ac-sheet .ac-more > button.danger {
+    box-sizing: border-box !important;
     display: flex !important;
-    visibility: visible !important;
-    opacity: 1 !important;
-    min-height: 48px;
+    flex: 0 0 50px !important;
+    align-items: center !important;
+    gap: 12px !important;
+    width: 100% !important;
+    min-height: 50px !important;
+    height: 50px !important;
+    padding: 0 16px !important;
+    overflow: visible !important;
+    white-space: nowrap !important;
+    font-size: 14px !important;
+    line-height: 1.25 !important;
     color: #f0b7a9 !important;
-    border: 1px solid rgba(214, 117, 96, .25);
-    background: rgba(214, 117, 96, .08);
+    opacity: 1 !important;
+    visibility: visible !important;
+    border: 1px solid rgba(214, 117, 96, .3) !important;
+    background: rgba(214, 117, 96, .1) !important;
+  }
+  .ac-root .ac-sheet .ac-more > button.danger svg {
+    display: block !important;
+    flex: 0 0 22px !important;
+    width: 22px !important;
+    height: 22px !important;
   }
 }
