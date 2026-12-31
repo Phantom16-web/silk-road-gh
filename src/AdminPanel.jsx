@@ -1133,26 +1133,72 @@ function DeliveriesTab() {
 // ─────────────────────────────────────────────────────────────────────────────
 
 function FinanceTab() {
-  const [report, setReport]   = useState(null)
+  const [report, setReport] = useState(null)
   const [loading, setLoading] = useState(false)
-  const [from, setFrom]       = useState("")
-  const [to, setTo]           = useState("")
+  const [downloading, setDownloading] = useState(false)
+  const [error, setError] = useState("")
+  const [from, setFrom] = useState("")
+  const [to, setTo] = useState("")
+
+  const buildParams = () => {
+    const params = new URLSearchParams()
+    if (from) params.set("from", from)
+    if (to) params.set("to", to)
+    return params
+  }
 
   const load = async () => {
     setLoading(true)
-    const params = new URLSearchParams()
-    if (from) params.set("from", from)
-    if (to)   params.set("to",   to)
-    const { data } = await adminFetch(`/admin/reports/financial?${params}`)
-    setReport(data); setLoading(false)
+    setError("")
+    try {
+      const { ok, data } = await adminFetch(`/admin/financial-accounting/report?${buildParams()}`)
+      if (!ok) throw new Error(data.message || "Could not load financial report.")
+      setReport(data)
+    } catch (err) {
+      setError(err.message || "Could not load financial report.")
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const download = async () => {
+    setDownloading(true)
+    setError("")
+    try {
+      const token = getAdminToken()
+      const response = await fetch(`${API}/admin/financial-accounting/export?${buildParams()}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        cache: "no-store",
+      })
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}))
+        throw new Error(data.message || `Export failed (${response.status}).`)
+      }
+      const blob = await response.blob()
+      const url = window.URL.createObjectURL(blob)
+      const anchor = document.createElement("a")
+      anchor.href = url
+      anchor.download = `silk-road-gh-financial-${from || "all-time"}-${to || "to-date"}.txt`
+      document.body.appendChild(anchor)
+      anchor.click()
+      anchor.remove()
+      window.URL.revokeObjectURL(url)
+    } catch (err) {
+      setError(err.message || "Could not download financial export.")
+    } finally {
+      setDownloading(false)
+    }
   }
 
   useEffect(() => { load() }, [])
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 32 }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: 28 }}>
       <div>
-        <SectionTitle>Financial Reports</SectionTitle>
+        <SectionTitle>Financial Reports & Tax Records</SectionTitle>
+        <p style={{ color: C.textMid, fontSize: 12, lineHeight: 1.6, margin: "8px 0 0" }}>
+          Live financial records only. Seller proceeds and Silk Road commission are reported separately; test and simulated payments are excluded from live totals.
+        </p>
         <div style={{ display: "flex", gap: 12, alignItems: "flex-end", marginTop: 16, flexWrap: "wrap" }}>
           <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
             <label style={{ fontSize: 11, color: C.textMid, fontWeight: 600 }}>From</label>
@@ -1164,22 +1210,38 @@ function FinanceTab() {
             <input type="date" value={to} onChange={e => setTo(e.target.value)}
               style={{ background: C.surface2, border: `1px solid ${C.border}`, color: C.text, padding: "8px 12px", borderRadius: 6, fontSize: 13, outline: "none", fontFamily: "inherit" }} />
           </div>
-          <Btn onClick={load} disabled={loading}>{loading ? "Loading..." : "Apply"}</Btn>
-          <Btn variant="ghost" onClick={() => { setFrom(""); setTo(""); setTimeout(load, 50) }}>Reset</Btn>
+          <Btn onClick={load} disabled={loading || downloading}>{loading ? "Loading..." : "Apply"}</Btn>
+          <Btn variant="ghost" onClick={() => { setFrom(""); setTo(""); setTimeout(() => { setLoading(true); adminFetch("/admin/financial-accounting/report").then(({ok,data}) => { if (ok) { setReport(data); setError("") } else setError(data.message || "Could not reset report.") }).catch(e => setError(e.message)).finally(() => setLoading(false)) }, 0) }}>Reset</Btn>
+          <Btn variant="success" onClick={download} disabled={loading || downloading}>{downloading ? "Preparing TXT..." : "Download detailed TXT"}</Btn>
         </div>
       </div>
 
+      {error && <Alert type="error">{error}</Alert>}
       {loading && <LoadingState />}
 
       {report && !loading && (
         <>
+          <Alert type="info">This is an operational accounting export, not a filed tax return. VAT/levy and income-tax figures are deliberately not calculated until the applicable GRA treatment is confirmed. Reconcile actual provider fees and bank/MoMo settlements against source statements.</Alert>
           <div>
-            <div style={{ fontSize: 11, color: C.textDim, fontWeight: 600, marginBottom: 16 }}>SUMMARY</div>
+            <div style={{ fontSize: 11, color: C.textDim, fontWeight: 600, marginBottom: 16 }}>RELEASED LIVE TRANSACTIONS</div>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 185px), 1fr))", gap: 14 }}>
-              <Stat label="Platform Revenue"  value={fmtGHS(report.summary?.totalRevenue)}  accent={C.gold}  />
-              <Stat label="Total GMV"         value={fmtGHS(report.summary?.totalVolume)}   accent={C.green} />
-              <Stat label="Completed Orders"  value={report.summary?.totalOrders}            />
-              <Stat label="Avg. Order Value"  value={fmtGHS(report.summary?.avgOrderValue)} />
+              <Stat label="Platform Commission" value={fmtGHS(report.summary?.totalRevenue)} accent={C.gold} />
+              <Stat label="Released GMV" value={fmtGHS(report.summary?.totalVolume)} accent={C.green} />
+              <Stat label="Seller Allocation" value={fmtGHS(report.summary?.totalSellerAllocation)} accent={C.blue} />
+              <Stat label="Released Orders" value={report.summary?.totalOrders ?? 0} />
+            </div>
+          </div>
+
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))", gap: 14 }}>
+            <div style={{ border: `1px solid ${C.border}`, borderRadius: 12, padding: 16 }}>
+              <div style={{ color: C.textDim, fontSize: 11 }}>TEST / SIMULATED RECORDS EXCLUDED</div>
+              <div style={{ color: C.yellow, fontSize: 22, fontWeight: 800, marginTop: 8 }}>{report.excludedTest?.count ?? 0}</div>
+              <div style={{ color: C.textMid, fontSize: 12 }}>Simulated amount: {fmtGHS(report.excludedTest?.amount)}</div>
+            </div>
+            <div style={{ border: `1px solid ${C.border}`, borderRadius: 12, padding: 16 }}>
+              <div style={{ color: C.textDim, fontSize: 11 }}>AVERAGE RELEASED ORDER</div>
+              <div style={{ color: C.text, fontSize: 22, fontWeight: 800, marginTop: 8 }}>{fmtGHS(report.summary?.avgOrderValue)}</div>
+              <div style={{ color: C.textMid, fontSize: 12 }}>{report.liveOrderCount ?? 0} live orders in selected period</div>
             </div>
           </div>
 
@@ -1187,9 +1249,10 @@ function FinanceTab() {
             <div>
               <div style={{ fontSize: 11, color: C.textDim, fontWeight: 600, marginBottom: 16 }}>BY PAYMENT METHOD</div>
               <Table columns={[
-                { key: "_id",   label: "Method", render: r => r._id || "Unknown" },
+                { key: "_id", label: "Method", render: r => r._id || "Unknown" },
                 { key: "count", label: "Orders" },
-                { key: "total", label: "Volume", render: r => fmtGHS(r.total) },
+                { key: "total", label: "GMV", render: r => fmtGHS(r.total) },
+                { key: "commission", label: "Commission", render: r => fmtGHS(r.commission) },
               ]} rows={report.byMethod} />
             </div>
           )}
@@ -1198,13 +1261,19 @@ function FinanceTab() {
             <div>
               <div style={{ fontSize: 11, color: C.textDim, fontWeight: 600, marginBottom: 16 }}>TOP SELLERS</div>
               <Table columns={[
-                { key: "sellerName",    label: "Seller",  render: r => <span style={{ color: C.text, fontWeight: 600 }}>{r.sellerName || "—"}</span> },
-                { key: "orderCount",    label: "Orders" },
-                { key: "totalSales",    label: "GMV",     render: r => fmtGHS(r.totalSales) },
-                { key: "totalEarnings", label: "Earned",  render: r => fmtGHS(r.totalEarnings) },
+                { key: "sellerName", label: "Seller", render: r => <span style={{ color: C.text, fontWeight: 600 }}>{r.sellerName || "—"}</span> },
+                { key: "orderCount", label: "Orders" },
+                { key: "totalSales", label: "GMV", render: r => fmtGHS(r.totalSales) },
+                { key: "totalEarnings", label: "Seller allocation", render: r => fmtGHS(r.totalEarnings) },
               ]} rows={report.topSellers} />
             </div>
           )}
+          <div>
+            <div style={{ fontSize: 11, color: C.textDim, fontWeight: 600, marginBottom: 10 }}>ACCOUNTING SAFEGUARDS</div>
+            <ul style={{ color: C.textMid, fontSize: 12, lineHeight: 1.8, paddingLeft: 20, margin: 0 }}>
+              {(report.accountingNotes || []).map((note, index) => <li key={index}>{note}</li>)}
+            </ul>
+          </div>
         </>
       )}
     </div>
