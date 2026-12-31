@@ -306,7 +306,6 @@ function App() {
         if (id) unique.set(String(id), item)
       })
       setDbListings([...unique.values()])
-      setHasMoreListings(false)
     } catch (error) {
       setListingError(error?.message || "We couldn't load marketplace discovery. Please try again.")
       setDiscoveryShelves({ recommended: [], popular: [], promising: [], discover: [] })
