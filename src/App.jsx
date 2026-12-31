@@ -278,6 +278,7 @@ function App() {
   }, [])
   const [dbListings, setDbListings]           = useState([])
   const [discoveryShelves, setDiscoveryShelves] = useState({ recommended: [], popular: [], promising: [], discover: [] })
+  const [discoveryFallbacks, setDiscoveryFallbacks] = useState({})
   const [expandedShelves, setExpandedShelves] = useState({})
   const [listingsLoading, setListingsLoading] = useState(false)
   const [listingError, setListingError]       = useState("")
@@ -300,6 +301,7 @@ function App() {
         discover: Array.isArray(payload.discover) ? payload.discover : [],
       }
       setDiscoveryShelves(shelves)
+      setDiscoveryFallbacks(payload.fallbacks && typeof payload.fallbacks === "object" ? payload.fallbacks : {})
       const unique = new Map()
       Object.values(shelves).flat().forEach(item => {
         const id = item?._id || item?.id
@@ -309,6 +311,7 @@ function App() {
     } catch (error) {
       setListingError(error?.message || "We couldn't load marketplace discovery. Please try again.")
       setDiscoveryShelves({ recommended: [], popular: [], promising: [], discover: [] })
+      setDiscoveryFallbacks({})
       setDbListings([])
     } finally {
       setListingsLoading(false)
@@ -786,9 +789,9 @@ function App() {
             ) : (
               <div className="sr-discovery-stack">
                 {renderDiscoveryShelf("recommended", "Recommended for you", "A balanced mix based on listing quality and marketplace activity.", "Your recommendations will appear here as the marketplace grows.")}
-                {renderDiscoveryShelf("popular", "Popular right now", "Products with recorded shopper engagement, weighted toward recently active listings.", "Popular products will appear here once shoppers start engaging with listings.")}
-                {renderDiscoveryShelf("promising", "New and promising", "Recent listings combining strong presentation with early discovery signals.", "New promising products will appear here when recent listings are available.")}
-                {renderDiscoveryShelf("discover", "Worth discovering", "Quality listings with room to reach more shoppers.", "More under-discovered products will appear here as the catalogue grows.")}
+                {renderDiscoveryShelf("popular", "Popular right now", discoveryFallbacks.popular ? "Shopper activity is still building, so here are quality marketplace picks in the meantime." : "Products with recorded shopper engagement, weighted toward recently active listings.", "Popular products will appear here once shoppers start engaging with listings.")}
+                {renderDiscoveryShelf("promising", "New and promising", discoveryFallbacks.promising ? "There are few recent arrivals, so we have added quality listings worth a look." : "Recent listings combining strong presentation with early discovery signals.", "New promising products will appear here when recent listings are available.")}
+                {renderDiscoveryShelf("discover", "Worth discovering", discoveryFallbacks.discover ? "Showing additional quality listings while more under-exposed products become available." : "Quality listings with room to reach more shoppers.", "More under-discovered products will appear here as the catalogue grows.")}
               </div>
             )}
           </div>
