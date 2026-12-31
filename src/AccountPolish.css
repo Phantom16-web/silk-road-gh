@@ -1,0 +1,281 @@
+/* Silk Road GH — Account polish layer
+   Add this import AFTER AccountStyles.css and SellerStudio.css.
+   This is intentionally an additive override: existing component and workflow styles remain intact. */
+
+.ac-root {
+  --ac-polish-bg: #0b0a09;
+  --ac-polish-panel: #14120f;
+  --ac-polish-panel-raised: #191713;
+  --ac-polish-line: rgba(215, 185, 130, .14);
+  --ac-polish-gold: #d7b982;
+  --ac-polish-ink: #f3efe7;
+  --ac-polish-muted: #a49e92;
+  color: var(--ac-polish-ink);
+}
+
+.ac-root .ac-main { min-width: 0; }
+.ac-root .ac-scroll { min-width: 0; overscroll-behavior: contain; }
+.ac-root .ac-page { width: min(100%, 1180px); margin-inline: auto; }
+.ac-root .ac-stack { gap: 18px; }
+
+.ac-root .ac-top {
+  min-height: 76px;
+  border-bottom: 1px solid var(--ac-polish-line);
+  background: rgba(11, 10, 9, .88);
+  backdrop-filter: blur(18px);
+}
+.ac-root .ac-top-title h1 { letter-spacing: -.035em; }
+.ac-root .ac-top-title span { color: var(--ac-polish-muted); }
+
+.ac-root .ac-hero {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  border: 1px solid rgba(215, 185, 130, .2);
+  background:
+    radial-gradient(ellipse at 86% 8%, rgba(215,185,130,.13), transparent 36%),
+    linear-gradient(135deg, #1b1812 0%, #11100e 62%, #15120e 100%);
+  box-shadow: 0 18px 48px rgba(0,0,0,.2);
+}
+.ac-root .ac-hero .glow { opacity: .45; }
+.ac-root .ac-hero-top { align-items: flex-start; gap: 18px; }
+.ac-root .ac-hero-top h2 {
+  margin-top: 9px;
+  letter-spacing: -.045em;
+  line-height: 1.12;
+}
+.ac-root .ac-hero-top p { max-width: 560px; color: #b8b0a2; line-height: 1.55; }
+.ac-root .ac-hero-total {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 7px 14px;
+  border-top: 1px solid rgba(215,185,130,.16);
+  margin-top: 22px;
+  padding-top: 17px;
+}
+.ac-root .ac-hero-total small {
+  flex-basis: 100%;
+  color: #b9ad98;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+.ac-root .ac-hero-total b { font-size: clamp(27px, 4vw, 40px); letter-spacing: -.045em; }
+.ac-root .ac-hero-total > span { color: var(--ac-polish-muted); font-size: 12px; }
+
+.ac-root .ac-kpis {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.ac-root .ac-kpi {
+  min-width: 0;
+  border: 1px solid var(--ac-polish-line);
+  background: linear-gradient(145deg, rgba(25,23,19,.96), rgba(17,16,14,.96));
+  border-radius: 16px;
+  padding: 17px;
+}
+.ac-root .ac-kpi small {
+  display: block;
+  min-height: 30px;
+  color: #b6ad9f;
+  font-size: 12px;
+  line-height: 1.35;
+}
+.ac-root .ac-kpi b { display: block; margin-top: 7px; font-size: clamp(19px, 2.4vw, 27px); letter-spacing: -.035em; }
+
+.ac-root .ac-card {
+  border: 1px solid var(--ac-polish-line);
+  background: linear-gradient(150deg, rgba(24,22,18,.98), rgba(17,16,14,.98));
+  box-shadow: 0 10px 30px rgba(0,0,0,.12);
+}
+.ac-root .ac-card-head { gap: 12px; }
+.ac-root .ac-card-head h3 { letter-spacing: -.02em; }
+.ac-root .ac-card-head p { color: var(--ac-polish-muted); line-height: 1.5; }
+
+.ac-root .ac-todo > button {
+  min-height: 68px;
+  border-top: 1px solid rgba(215,185,130,.09);
+  gap: 13px;
+}
+.ac-root .ac-todo > button .tx { min-width: 0; }
+.ac-root .ac-todo > button .tx b { line-height: 1.35; }
+.ac-root .ac-todo > button .tx small { color: var(--ac-polish-muted); line-height: 1.4; }
+
+.ac-root .ac-seg {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 5px;
+  border: 1px solid var(--ac-polish-line);
+  border-radius: 14px;
+  background: #100f0d;
+}
+.ac-root .ac-seg button {
+  min-height: 38px;
+  border-radius: 10px;
+  padding-inline: 14px;
+}
+.ac-root .ac-seg button.on {
+  color: #17130d;
+  background: var(--ac-polish-gold);
+  box-shadow: 0 3px 12px rgba(215,185,130,.13);
+}
+
+.ac-root .ac-abandoned-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 18px;
+  border: 1px solid var(--ac-polish-line);
+  border-radius: 16px;
+  background: #15130f;
+}
+.ac-root .ac-abandoned-head > div { min-width: 0; }
+.ac-root .ac-abandoned-head p { max-width: 720px; color: var(--ac-polish-muted); line-height: 1.55; }
+.ac-root .ac-abandoned-order {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+}
+.ac-root .ac-abandoned-copy { min-width: 0; }
+.ac-root .ac-abandoned-copy strong,
+.ac-root .ac-abandoned-copy span,
+.ac-root .ac-abandoned-copy small { overflow-wrap: anywhere; }
+.ac-root .ac-abandoned-meta { align-items: flex-end; gap: 8px; }
+
+.ac-root .ac-purchase {
+  display: grid;
+  grid-template-columns: 62px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+}
+.ac-root .ac-order-title { min-width: 0; }
+.ac-root .ac-order-title strong { overflow-wrap: anywhere; }
+.ac-root .ac-order-amount { align-items: flex-end; }
+.ac-root .ac-ratebtn { grid-column: 2 / -1; justify-self: start; }
+
+.ac-root .ac-listings { gap: 12px; }
+.ac-root .ac-listing {
+  overflow: hidden;
+  border-radius: 16px;
+}
+.ac-root .ac-listing .body { min-width: 0; }
+.ac-root .ac-listing .body strong { overflow-wrap: anywhere; }
+.ac-root .ac-btn { min-height: 39px; }
+.ac-root button:focus-visible,
+.ac-root input:focus-visible,
+.ac-root textarea:focus-visible,
+.ac-root select:focus-visible {
+  outline: 2px solid var(--ac-polish-gold);
+  outline-offset: 3px;
+}
+
+.ac-root .ac-sheet {
+  border: 1px solid rgba(215,185,130,.2);
+  background: #14120f;
+  box-shadow: 0 24px 80px rgba(0,0,0,.55);
+}
+.ac-root .ac-sheet header,
+.ac-root .ac-sheet footer { border-color: var(--ac-polish-line); }
+.ac-root .ac-field > span { color: #c8bead; }
+.ac-root .ac-input {
+  border-color: rgba(215,185,130,.18);
+  background: #0e0d0b;
+  color: var(--ac-polish-ink);
+}
+.ac-root .ac-input:focus {
+  border-color: rgba(215,185,130,.65);
+  box-shadow: 0 0 0 3px rgba(215,185,130,.09);
+}
+
+.ac-root .ac-tabbar {
+  padding-bottom: max(7px, env(safe-area-inset-bottom));
+  background: rgba(13,12,10,.97);
+  border-top: 1px solid rgba(215,185,130,.16);
+  backdrop-filter: blur(18px);
+}
+.ac-root .ac-tabbar button { min-width: 0; }
+.ac-root .ac-tabbar button span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ac-root .ac-sheet-layer { z-index: 120; }
+
+@media (max-width: 760px) {
+  .ac-root .ac-page { padding-bottom: calc(92px + env(safe-area-inset-bottom)); }
+  .ac-root .ac-top { min-height: 64px; }
+  .ac-root .ac-top-title h1 { font-size: 18px; }
+  .ac-root .ac-top-title span { display: none; }
+  .ac-root .ac-stack { gap: 13px; }
+  .ac-root .ac-hero { padding: 19px; border-radius: 18px; }
+  .ac-root .ac-hero-top { gap: 12px; }
+  .ac-root .ac-hero-top h2 { font-size: clamp(23px, 6vw, 30px); }
+  .ac-root .ac-hero-top p { font-size: 12px; }
+  .ac-root .ac-avatar.big { flex: 0 0 44px; width: 44px; height: 44px; }
+  .ac-root .ac-hero-total { margin-top: 17px; padding-top: 14px; }
+  .ac-root .ac-kpis { gap: 8px; }
+  .ac-root .ac-kpi { padding: 12px 10px; border-radius: 13px; }
+  .ac-root .ac-kpi .ic { width: 30px; height: 30px; }
+  .ac-root .ac-kpi small { min-height: 32px; font-size: 10px; }
+  .ac-root .ac-kpi b { font-size: clamp(15px, 4vw, 20px); overflow-wrap: anywhere; }
+  .ac-root .ac-card { border-radius: 15px; }
+  .ac-root .ac-card-head { align-items: flex-start; flex-wrap: wrap; }
+  .ac-root .ac-card-head h3 { font-size: 15px; }
+  .ac-root .ac-card-head p { font-size: 11px; }
+  .ac-root .ac-abandoned-head { flex-direction: column; padding: 14px; }
+  .ac-root .ac-abandoned-head .ac-btn { align-self: flex-start; }
+  .ac-root .ac-abandoned-order {
+    grid-template-columns: 34px minmax(0, 1fr);
+    align-items: start;
+    gap: 10px;
+  }
+  .ac-root .ac-abandoned-meta {
+    grid-column: 2;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+  }
+  .ac-root .ac-purchase {
+    grid-template-columns: 48px minmax(0, 1fr);
+    gap: 10px;
+  }
+  .ac-root .ac-thumb { width: 48px; height: 48px; }
+  .ac-root .ac-order-amount {
+    grid-column: 2;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 7px;
+  }
+  .ac-root .ac-ratebtn { grid-column: 2; }
+  .ac-root .ac-seg { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .ac-root .ac-seg button { padding-inline: 5px; font-size: 11px; }
+  .ac-root .ac-grid2 { grid-template-columns: minmax(0, 1fr); }
+  .ac-root .ac-tabbar { min-height: 62px; }
+  .ac-root .ac-tabbar button { padding-inline: 2px; }
+  .ac-root .ac-tabbar button span { font-size: 9px; }
+}
+
+@media (max-width: 390px) {
+  .ac-root .ac-kpis { grid-template-columns: 1fr; }
+  .ac-root .ac-kpi {
+    display: grid;
+    grid-template-columns: 32px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px;
+  }
+  .ac-root .ac-kpi small { min-height: 0; }
+  .ac-root .ac-kpi b { margin-top: 0; }
+  .ac-root .ac-seg button { font-size: 10px; }
+}
