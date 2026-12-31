@@ -279,3 +279,64 @@
   .ac-root .ac-kpi b { margin-top: 0; }
   .ac-root .ac-seg button { font-size: 10px; }
 }
+
+
+/* Sign-out visibility and sidebar layout safeguard */
+.ac-root .ac-rail {
+  display: flex !important;
+  flex-direction: column !important;
+  min-height: 0;
+}
+.ac-root .ac-rail > nav {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.ac-root .ac-rail > .ac-signout {
+  display: flex !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  position: relative;
+  z-index: 3;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+  width: calc(100% - 24px);
+  min-height: 46px;
+  margin: 12px;
+  padding: 0 14px;
+  border: 1px solid rgba(215, 185, 130, .22);
+  border-radius: 12px;
+  background: rgba(215, 185, 130, .07);
+  color: #e5d4b2 !important;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.ac-root .ac-rail > .ac-signout svg {
+  flex: 0 0 auto;
+  color: #d7b982;
+}
+.ac-root .ac-rail > .ac-signout:hover {
+  background: rgba(215, 185, 130, .13);
+  border-color: rgba(215, 185, 130, .4);
+}
+.ac-root .ac-rail > .ac-signout:focus-visible {
+  outline: 2px solid #d7b982;
+  outline-offset: 3px;
+}
+@media (max-width: 760px) {
+  .ac-root .ac-rail { display: none !important; }
+  .ac-root .ac-sheet .ac-more > button.danger {
+    display: flex !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    min-height: 48px;
+    color: #f0b7a9 !important;
+    border: 1px solid rgba(214, 117, 96, .25);
+    background: rgba(214, 117, 96, .08);
+  }
+}
