@@ -16,7 +16,7 @@ import OrderTracker, {
 import { NotificationBell } from "./NotificationCenter"
 import RiderAuth from "./RiderAuth"
 import RiderApp from "./RiderApp"
-import { getListings, getListing } from "./api"
+import { getListing } from "./api"
 import "./Home.css"
 import { AIcon } from "./AccountIcons"
 import HeroArt from "./HeroArt"
@@ -28,7 +28,6 @@ import { useRoute, navigate, listingPath, goBackOrHome } from "./router"
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000/api"
 const SECTION_LABEL = { buy: "🛒 Buy Products", rent: "📦 Rent Items", service: "🛠️ Request Service" }
 const SECTION_COLOR = { buy: "#c8a97e", rent: "#93c5fd", service: "#c8a97e" }
-const PAGE_SIZE = 24
 const DEFAULT_SITE_SETTINGS = {
   contactPhone:    "054 388 3608",
   contactWhatsApp: "233543883608",
@@ -278,76 +277,46 @@ function App() {
     return () => { cancelled = true }
   }, [])
   const [dbListings, setDbListings]           = useState([])
+  const [discoveryShelves, setDiscoveryShelves] = useState({ recommended: [], popular: [], promising: [], discover: [] })
+  const [expandedShelves, setExpandedShelves] = useState({})
   const [listingsLoading, setListingsLoading] = useState(false)
-  const [listingsPage, setListingsPage]       = useState(1)
-  const [hasMoreListings, setHasMoreListings] = useState(true)
-  const [loadingMore, setLoadingMore]         = useState(false)
   const [listingError, setListingError]       = useState("")
   const [dbSearchResults, setDbSearchResults] = useState([])
   const [searchLoading, setSearchLoading]     = useState(false)
   const searchDebounceRef     = useRef(null)
   const searchRef             = useRef(null)
   const displayListings = dbListings
-  const hasMore = hasMoreListings
-  const fetchListings = async (page = 1, reset = false) => {
-    const isFirstPage = page === 1 || reset
-    if (isFirstPage) {
-      setListingsLoading(true)
-      setListingError("")
-    } else {
-      setLoadingMore(true)
-      setListingError("")
-    }
-
+  const fetchDiscovery = async () => {
+    setListingsLoading(true)
+    setListingError("")
     try {
-      const data = await getListings({
-        type: "product",
-        page,
-        limit: PAGE_SIZE
+      const response = await fetch(`${API_URL}/listings/discovery?limit=16`)
+      const payload = await response.json().catch(() => ({}))
+      if (!response.ok) throw new Error(payload?.message || "We couldn't load the discovery shelves.")
+      const shelves = {
+        recommended: Array.isArray(payload.recommended) ? payload.recommended : [],
+        popular: Array.isArray(payload.popular) ? payload.popular : [],
+        promising: Array.isArray(payload.promising) ? payload.promising : [],
+        discover: Array.isArray(payload.discover) ? payload.discover : [],
+      }
+      setDiscoveryShelves(shelves)
+      const unique = new Map()
+      Object.values(shelves).flat().forEach(item => {
+        const id = item?._id || item?.id
+        if (id) unique.set(String(id), item)
       })
-
-      if (!Array.isArray(data)) {
-        throw new Error("The marketplace returned an unexpected response. Please try again.")
-      }
-
-      if (isFirstPage) {
-        setDbListings(data)
-      } else {
-        setDbListings(prev => {
-          const seen = new Set(prev.map(item => String(item._id || item.id)))
-          const additions = data.filter(item => {
-            const id = item?._id || item?.id
-            if (!id) return true
-            const key = String(id)
-            if (seen.has(key)) return false
-            seen.add(key)
-            return true
-          })
-          return [...prev, ...additions]
-        })
-      }
-
-      setHasMoreListings(data.length === PAGE_SIZE)
-      setListingsPage(page)
+      setDbListings([...unique.values()])
+      setHasMoreListings(false)
     } catch (error) {
-      const message = error?.response?.data?.message || error?.message || "We couldn't load marketplace listings. Check your connection and try again."
-      setListingError(message)
-      if (isFirstPage) {
-        setDbListings([])
-        setHasMoreListings(false)
-        setListingsPage(1)
-      } else {
-        // Keep already loaded listings visible; stop automatic pagination until retry.
-        setHasMoreListings(false)
-      }
+      setListingError(error?.message || "We couldn't load marketplace discovery. Please try again.")
+      setDiscoveryShelves({ recommended: [], popular: [], promising: [], discover: [] })
+      setDbListings([])
     } finally {
       setListingsLoading(false)
-      setLoadingMore(false)
     }
   }
-
   useEffect(() => {
-    if (activePage === "buy") fetchListings(1, true)
+    if (activePage === "buy") fetchDiscovery()
   }, [activePage])
 
   useEffect(() => {
@@ -631,7 +600,43 @@ function App() {
     displayListings.forEach(i => { const c = (i.category || "").trim(); if (c) counts[c] = (counts[c] || 0) + 1 })
     return [["All", displayListings.length], ...Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 12)]
   })()
-  const shownListings = activeCategory === "All" ? displayListings : displayListings.filter(i => (i.category || "").trim() === activeCategory)
+  const renderDiscoveryShelf = (key, title, subtitle, emptyMessage) => {
+    const allItems = (discoveryShelves[key] || []).filter(item => activeCategory === "All" || (item.category || "").trim() === activeCategory)
+    const expanded = !!expandedShelves[key]
+    const items = expanded ? allItems : allItems.slice(0, 8)
+    return (
+      <section className="sr-discovery-shelf" key={key} aria-labelledby={`sr-shelf-${key}`}>
+        <div className="sr-discovery-head">
+          <div>
+            <h3 id={`sr-shelf-${key}`}>{title}</h3>
+            <p>{subtitle}</p>
+          </div>
+          {allItems.length > 8 && (
+            <button type="button" className="sr-shelf-action" onClick={() => setExpandedShelves(prev => ({ ...prev, [key]: !expanded }))}>
+              {expanded ? "Show less" : `Show all ${allItems.length}`} <AIcon name="arrow" size={14} />
+            </button>
+          )}
+        </div>
+        {items.length ? (
+          <div className="sr-listing-grid">
+            {items.map(item => (
+              <ProductCard
+                key={getItemId(item)}
+                item={item}
+                isFav={favs.includes(getItemId(item))}
+                onToggleFav={() => toggleFav(getItemId(item))}
+                rate={rate}
+                onSelect={() => (item._id ? openListing(item._id, item) : setSelectedProduct(item))}
+                onAddToCart={() => addToCart(item)}
+              />
+            ))}
+          </div>
+        ) : (
+          <div className="sr-shelf-empty">{activeCategory === "All" ? emptyMessage : `No ${title.toLowerCase()} listings in “${activeCategory}” yet.`}</div>
+        )}
+      </section>
+    )
+  }
 
   return (
     <div className="sr-app">
@@ -763,55 +768,30 @@ function App() {
               ))}
             </div>
 
-            <div className="sr-sectionhead" id="sr-listings">
-              <div><h3>Discover the marketplace</h3><p>Explore student listings, compare your options, and find what you need on campus.</p></div>
+            <div className="sr-discovery-intro" id="sr-listings">
+              <div>
+                <span className="sr-discovery-kicker">DISCOVER MORE</span>
+                <h2>Find something worth finding.</h2>
+                <p>Four ways to explore products across the marketplace.</p>
+              </div>
               <LiveRate rate={rate} loading={rateLoading} at={rateAt} onRefresh={fetchRate} />
             </div>
 
-            <div className="sr-listing-grid">
-              {listingsLoading
-                ? Array.from({ length: PAGE_SIZE }).map((_, i) => <ListingSkeleton key={i} />)
-                : shownListings.map(item => (
-                    <ProductCard
-                      key={getItemId(item)}
-                      item={item}
-                      isFav={favs.includes(getItemId(item))}
-                      onToggleFav={() => toggleFav(getItemId(item))}
-                      rate={rate}
-                      onSelect={() => (item._id ? openListing(item._id, item) : setSelectedProduct(item))}
-                      onAddToCart={() => addToCart(item)}
-                    />
-                  ))}
-            </div>
-            {!listingsLoading && listingError && (
+            {listingsLoading ? (
+              <div className="sr-listing-grid">{Array.from({ length: 8 }).map((_, i) => <ListingSkeleton key={i} />)}</div>
+            ) : listingError ? (
               <div className="sr-more" role="alert">
                 <p>{listingError}</p>
-                <button type="button" className="sr-flink" style={{ color: "var(--sr-gold)", fontWeight: 700 }} onClick={() => fetchListings(1, true)}>Try again</button>
+                <button type="button" className="sr-flink" style={{ color: "var(--sr-gold)", fontWeight: 700 }} onClick={fetchDiscovery}>Try again</button>
+              </div>
+            ) : (
+              <div className="sr-discovery-stack">
+                {renderDiscoveryShelf("recommended", "Recommended for you", "A balanced mix based on listing quality and marketplace activity.", "Your recommendations will appear here as the marketplace grows.")}
+                {renderDiscoveryShelf("popular", "Popular right now", "Products with recorded shopper engagement, weighted toward recently active listings.", "Popular products will appear here once shoppers start engaging with listings.")}
+                {renderDiscoveryShelf("promising", "New and promising", "Recent listings combining strong presentation with early discovery signals.", "New promising products will appear here when recent listings are available.")}
+                {renderDiscoveryShelf("discover", "Worth discovering", "Quality listings with room to reach more shoppers.", "More under-discovered products will appear here as the catalogue grows.")}
               </div>
             )}
-            {!listingsLoading && !listingError && shownListings.length === 0 && (
-              <div className="sr-more">
-                {displayListings.length === 0
-                  ? "There are no products listed yet. Be among the first to list an item."
-                  : `No listings in “${activeCategory}” yet.`}
-                {activeCategory !== "All" && displayListings.length > 0 && (
-                  <> <button type="button" className="sr-flink" style={{ color: "var(--sr-gold)", fontWeight: 700 }} onClick={() => setActiveCategory("All")}>Show everything</button></>
-                )}
-                {displayListings.length === 0 && (
-                  <> <button type="button" className="sr-flink" style={{ color: "var(--sr-gold)", fontWeight: 700 }} onClick={() => setShowSell(true)}>List an item</button></>
-                )}
-              </div>
-            )}
-            {!listingsLoading && !listingError && hasMore && displayListings.length > 0 && (
-              <div className="sr-load-more-wrap">
-                <button type="button" className="sr-load-more" disabled={loadingMore} onClick={() => fetchListings(listingsPage + 1)}>
-                  {loadingMore ? "Loading products…" : "Load more products"}
-                  {!loadingMore && <AIcon name="arrow" size={16} stroke={2.4} />}
-                </button>
-                <span>Showing {displayListings.length} products</span>
-              </div>
-            )}
-            {!listingsLoading && !listingError && !hasMore && displayListings.length > 0 && <div className="sr-more">You’ve reached the end of the marketplace listings.</div>}
           </div>
         )}
         {activePage === "rent" && <RentItems key={`rent-${pageEpoch}`} rate={rate} initialListing={selectedSearchListing?.type === "rent" ? selectedSearchListing : null} />}
@@ -917,7 +897,7 @@ function App() {
           }}
           onClose={() => {
             setShowSell(false)
-            fetchListings(1, true)
+            fetchDiscovery()
           }}
         />
       )}
